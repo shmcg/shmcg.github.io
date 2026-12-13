@@ -6,7 +6,9 @@
   <title>Sam McGuire — Papers</title>
   <style>
     body { max-width: 42rem; margin: 7vh auto; padding: 0 1.2rem; font: 18px/1.5 Georgia, serif; color: #222; }
-    h1 { margin-bottom: 0; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    header img { width: min(28%, 8rem); height: auto; }
+    h1 { margin: 0; font-size: clamp(1.5rem, 6vw, 2em); }
     h2 { margin: 2rem 0 0; font-size: 1.3rem; }
     a, summary { color: #205c40; }
     summary { cursor: pointer; font-weight: bold; }
@@ -18,8 +20,13 @@
   </style>
 </head>
 <body>
-  <h1>Sam McGuire</h1>
-  <a href="https://github.com/shmcg">GitHub</a>
+  <header>
+    <div>
+      <h1>Sam McGuire</h1>
+      <a href="https://github.com/shmcg">GitHub</a>
+    </div>
+    <img src="GAN.png" width="512" height="512" alt="GAN-generated artwork">
+  </header>
 
   <p>I am a theoretical computer scientist interested primarily in computational complexity. I also am interested in formalization in Lean. 
   I studied at UCSD with Russell Impagliazzo and Shachar Lovett, and at UMass Amherst with Neil Immerman. </p>
