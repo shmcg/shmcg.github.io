@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<head>
+   <style>
+
+      a:link {
+         color: rgba(42, 99, 45, 0.925);
+         background-color: transparent;
+         text-decoration: none;
+      }
+      body {
+      }
+      td {
+         font-family: verdana;
+         font-size: 90%
+      }
+      a {
+          text-decoration: none;
+      }
+      a:visited {
+         color: rgba(42, 99, 45, 0.925);
+      }
+	td {
+	  padding-top:20px;
+	  padding-bottom:20px;
+	  padding-right:20px;   
+	}
+      .abstract {
+         display:none; border: 1px solid black; padding: 10px
+      }
+
+      .poem {
+         display:none; border-top: 1px solid black; border-bottom: 1px solid black; padding: 10px
+      }
+
+      .bio {
+         display:none
+      }
+
+      .popout {
+         color: rgba(42, 99, 45, 0.925);
+         cursor: pointer;
+      }
+   </style>
+
+   <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+   <script src='https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/MathJax.js?config=TeX-MML-AM_CHTML' async></script>
+   <script type="text/x-mathjax-config">
+      MathJax.Hub.Config({
+        tex2jax: {inlineMath: [['$','$']]}
+      });
+   </script>
+</head>
+
+<body>
+<br><br>
+
+   <table width = "800" align="center" style = "border: 1px solid #666; padding-right:35px; border-bottom: 0px">
+      <tr>
+         <td  width="75%" valign="top"> 
+                  <dl>
+                  <br>
+                  <dd><h3><b> Sam McGuire </b></h3></dd>
+                  <br>
+                  <br>
+                  <dd>
+                  [<a onclick='$("#bio").toggle()' class="popout">bio</a>]   
+                  [<a onclick='$("#edu").toggle()' class="popout">education</a>]
+                  [<a onclick='$("#dao").toggle(); $("#francis").toggle()' class="popout">an image // dao ("day-o") and i</a>]
+                  </dd>
+         <td width="25%" valign="top">
+                  <div id="francis">
+                     <img width="175px" height="183px" src="GAN.png">
+                  </div>
+                  <div id="dao" class="bio">
+                     <img width="175px" src="me.jpg">
+                  </div>
+         </td>
+      </tr>
+   </table>
+   <table width = "800" align="center" style = "border: 1px solid #666; padding-right:35px; border-top: 0px">
+      <tr>
+         <td  width="75%" valign="top"> 
+            <dd>
+            <div id="bio" class="bio">
+               I am a computer scientist based out of western Massachusetts, most recently having completed my MS in computer science at UC San Diego. 
+               I had previously been working on a PhD at UCSD and doing research in theoretical computer science, but decided to leave in March '22 for personal reasons. 
+               Before my PhD work, I got a BS from UMass Amherst. 
+               <br>
+               <br>
+               My academic interests include computational complexity, combinatorics, probability and machine learning. 
+               I am also interested in logic, music, basketball and ceramics. I am currently looking for a remote position in industry.
+            </div>
+            <div id="edu" class="bio">
+            <br>
+               2007-2014 Sudbury Valley School<br>
+               2014-2018 BS Computer Science, UMass Amherst<br>
+               2018-2022 MS Computer Science, UC San Diego<br>
+            </div>
+            </dd>
+         <td width="25%" valign="top">
+         </td>
+      </tr>
+   </table>
+
+   <table width = "1200" align = "center">
+      <tr>
+         <td width = "1200", padding = "3px">
+            <br>
+	    <br>
+            <b> Academic articles. </b> Click on title to view abstract. Sorted in decreasing chronological order.
+	    Authors listed alphabetically (per TCS tradition).
+            <ol>
+		<li>
+		<a onclick='$("#sigact_abstract").toggle()' class="popout"><b>Models of computation between decision trees and communication.</b></a>
+		<b> Alexander Knop, Shachar Lovett, SM, Weiqiang Yuan.</b> 
+                  SIGACT Complexity Column, June 2021.
+                  [<a href="papers/KLMYsigact.pdf">pdf</a>]
+                  <br>
+                  <div id='sigact_abstract' class="abstract">
+			We survey recent work on the communication complexity of functions $F : \{0, 1\}^n \times \{0, 1\}^n \to \{0, 1\}$ 
+			of the form $f (x \circ y)$ where $f : \{0, 1\}^n → \{0, 1\}$ is a total boolean function and $\circ$ represents either bit-wise XOR 
+         or bit-wise AND. This naturally leads to the study of models of computation that are, in a sense, 'between' communication complexity 
+         and decision tree complexity. These classes of functions capture a rich class of communication problems while simultaneously being 
+         amenable to analysis with minimal assumptions about the structure of $f$. This flexibility has shed new light on central topics in 			
+         communication complexity, including restricted cases of the log-rank conjecture and the query-to-communication lifting methodology.
+		</li>
+		<br>
+
+
+		<li>
+		<a onclick='$("#ADT_logn_abstract").toggle()' class="popout"><b>Log-rank and lifting 
+				for AND-functions.</b></a>
+		<b> Alexander Knop, Shachar Lovett, SM, Weiqiang Yuan.</b> 
+                  STOC 2021.
+                  [<a href="papers/KLMY21.pdf">pdf</a>]
+                  [<a href="talks/STOC21_talk_full.pdf">slides</a>]
+                  [<a href="talks/STOC21_poster.pdf">poster</a>]
+                  [<a href="https://www.youtube.com/watch?v=9HyK8dgHQjQ">video@STOC</a>]
+		  <!-- [<a onclick='$("#ADT_logn_simple").toggle()' class="popout">test</a>]			 -->
+                  <br>
+                  <div id='ADT_logn_abstract' class="abstract">
+		Let $f: \{0,1\}^n \to \{0, 1\}$ be a boolean function, and let
+		$f_\land (x, y) = f(x \land y)$ denote the AND-function
+		of $f$,
+		where $x \land y$ denotes bit-wise AND. 
+		We study the deterministic communication complexity 
+		of $f_\land$ and show that, up to a $\log n$ factor, 
+		it is bounded by a polynomial in the logarithm 
+		of the real rank of the communication matrix of $f_\land$. 
+		This comes within a $\log n$ factor of 
+		establishing the log-rank conjecturefor AND-functions with no assumptions on $f$. 
+		Our result stands in contrast with previous results on special cases of the log-rank 
+		conjecture, which needed significant restrictions on $f$ such as monotonicity or 
+		low $\mathbb{F}_2$-degree. 
+		Our techniques can also be used to prove (within a $\log n$ factor) a 
+		lifting theorem for AND-functions, stating that the deterministic communication 
+		complexity of $f_\land$ is polynomially-related to the AND-decision tree complexity of
+		$f$.
+		<br><br>
+		The results rely on a new structural result regarding boolean functions 
+		$f:\{0, 1\}^n \to \{0, 1\}$
+		with a sparse polynomial representation, which may be of independent interest.  
+		We show that if the polynomial computing $f$ has few monomials then the set system 
+		of the monomials has a small hitting set, of size poly-logarithmic in its sparsity.  
+		We also establish extensions of this result to multi-linear polynomials 
+		$f:\{0,1\}^n \to \mathbb{R}$ 
+		with a larger range.
+			</div>
+			<!-- <div id='ADT_logn_simple' class="abstract">
+		We show that if a function $f: \{0, 1\}^n \to \{0, 1\}$ can be represented 
+		as a multilinear polynomial $f(x_1, ..., x_n) = \sum_{i = 1}^r \alpha_i \prod_{j \in S_i} x_j$,
+		then the set system $\mathcal{F} = \{S_1, ..., S_r\}$ then there is a set $T \subseteq \{1, 2, ..., n\}$
+		with $|T| = (log r)^{O(1)}$ so that $T$ has non-empty intersection with every $S_i \in \mathcal{F}$.
+			</div> -->
+		</li>
+
+	     <!--     ###############################################       -->
+
+	     <br>
+	     <li>
+                  <a onclick='$("#dense_models_abstract").toggle()' class="popout"><b>Comparing computational entropies below majority (or: When is the dense model theorem false?)</b></a>
+		<b> Russell Impagliazzo, SM. </b>
+                  ITCS 2021.
+                  [<a href="papers/IM21.pdf">pdf</a>]
+                  [<a href="talks/dmt_talk_full.pdf">slides</a>]
+                  [<a href="https://www.youtube.com/watch?v=a-iapVCPdtA">video@ITCS</a>]
+                  <br>
+                  <div id='dense_models_abstract' class="abstract">
+		Computational pseudorandomness studies the extent to which a random variable 
+		$\mathbf{Z}$ looks like the uniform distribution according to a class of 
+		tests $\mathcal{F}$. Computational <i> entropy </i> generalizes computational 
+		pseudorandomness by studying the extent which a random variable looks like a 
+		high entropy distribution. There are different formal definitions of computational 
+		entropy with different advantages for different applications. Because of this, 
+		it is of interest to understand when these definitions are equivalent.
+		<br><br>	
+		We consider three notions of computational entropy which are known to be equivalent when 
+		the test class $\mathcal{F}$ is closed under taking majorities. 
+		This equivalence constitutes (essentially) the so-called dense model 
+		theorem of Green and Tao (and later made explicit by Tao-Zeigler, Reingold et al., 
+		and Gowers). The dense model theorem plays a key role in Green and Tao's proof 
+		that the primes contain arbitrarily long arithmetic progressions and 
+		has since been connected to a surprisingly wide range of topics in 
+		mathematics and computer science, including cryptography, computational 
+		complexity, combinatorics and machine learning. We show that, 
+		in different situations where $\mathcal{F}$ is <i> not </i> closed under majority, 
+		this equivalence fails. 
+		This in turn provides the first examples to appear in the literature 
+		in which the dense model theorem is false.
+               </li>
+	       
+
+	     <!--     ###############################################       -->
+
+	       <br>
+               <li> 
+                  <a onclick='$("#bs_thesis_abstract").toggle()' class="popout"><b> Model Checking Sparse Structures in Dynamic
+                        Descriptive Complexity Theory.</b></a>
+		  <b> SM. </b> 
+                  Undergraduate thesis.
+                  [<a>email me if you want the pdf</a>]
+                  <br>  
+                  <div id='bs_thesis_abstract' class = "abstract">
+                     Dynamic descriptive complexity seeks to characterize the complexity of queries in terms of the logical language required to express update programs that maintain them. It is a natural notion in the study of relational databases: the database is subject to change and the total re-computation of a query may not be feasible due to both the rate of change, the static complexity of the query, or simply the size of the database in question. 
+                     <br><br>
+                     Here, we present a $\text{Dyn-QF}$ algorithm for model-checking $\text{FO}$ properties on bounded-degree structures. The main technical tool is an algorithm for maintaining the neighborhoods of elements in bounded-degree structures, which can be then be applied to perform model checking on particular logics admitting local normal forms. As applications of the methodology, we show algorithms for maintaining the number of witnesses to a first-order property and model checking the counting logic $\text{FOCN}(\textbf{P})$ recently introduced by Kuske and Schweikardt. This in turn establishes $\text{Dyn-QF}$ algorithms for simulating $\text{FO}(COUNT)$ properties on bounded-degree structures, making partial progress towards the conjecture that $\text{FO}(COUNT) \subseteq \text{Dyn-FO}$, originally made by Patnaik and Immerman in the '90s. 
+                  </div>
+               </li>
+               <!-- <li>
+                     Authors
+                     <a onclick='$("#title").toggle()' class="popout"><b> Title </b></a>
+                     Venue.
+                     [<a href="title.pdf">pdf</a>]
+                     <br>
+                     <div id='title' class="abstract">
+                        Abstract
+                     </div>
+               </li> -->
+            </ol>
+         </td>
+      </tr>
+      <tr>
+         <td width = "1200">
+            <br>
+            <b> Teaching experience. </b> 
+            <ul>
+               <li> Winter 2022: CSE 202 Algorithms. UCSD. Teaching Assistant.
+               <li> Fall 2020: CSE 202 Algorithms. UCSD. Teaching Assistant.
+               <li> Winter 2019: <a href="https://cseweb.ucsd.edu/classes/wi19/cse200-a/">CSE 200 Computability and Complexity</a>. UCSD. Teaching Assistant.</li>
+               <li> Spring 2018: <a href="https://people.cs.umass.edu/~immerman/cs501/">CS 501 Formal Language Theory</a>. UMass Amherst. Undergraduate Course Assistant. Outstanding Undergraduate Course Assistant Award.</li> 
+               <li> Fall 2017: CS 311 Algorithms. UMass Amherst. Undergraduate Course Assistant.</li>
+            </ul>
+         </td>
+      </tr>
+	<tr>
+	<td align="center">
+	~	
+	</td>
+	</tr>
+   <tr>
+      <td width = "1200">
+         <br>
+         <b> Some other things. </b> 
+         <ul>
+            <li> <a href="https://soundcloud.com/sam_holmes">some old music</a>
+            <li> <a onclick='$("#poem").toggle()' class="popout">a poem</a>
+            <div align="center" id='poem' class="poem">
+               <br>
+               You could spend your entire life Attempting<br>
+               to provide an adequate context For what <br>
+               you will say next So that the people<br> 
+               who are about to listen would have no <br>
+               choice but to either agree or Decide to <br>
+               disagree, having obtained the peculiar <br>
+               therapy of perfect information, but, in <br>
+               formulating the adequate context, the <br>
+               inadequate contexts around you will <br>
+               continue to grow rendering the entire <br>
+               project basically contrived, the earth’s<br>
+               mantle Disappearing into time within a <br>
+               cloud of holy grey and the living green<br>
+               items on the inside of the waterfall <br>
+               perpetually unable to hear the<br>
+               conversations of its neighbors
+               <br>
+               <br>
+            <li> <a href="fisher.pdf"><i>Capitalist Realism</i></a>
+            <li> <a href="https://www.youtube.com/watch?v=6CeWVSSeH1E"> Pay Not Play Not </a>
+            </div>
+         </ul>
+      </td>
+   </tr>
+   <td align="center">
+      ~	
+      </td>
+      <tr>
+         
+	<td width = "1200">
+	      <br>
+	      <i>On exactitude in science.</i>  <b>Jorge Luis Borges.</b>
+		<br>
+		<br>
+                     ...In that Empire, the Art of Cartography attained such Perfection that the map of a
+                     single Province occupied the entirety of a City, and the map of the Empire, the entirety
+                     of a Province. In time, those Unconscionable Maps no longer satisfied, and the
+                     Cartographers Guilds struck a Map of the Empire whose size was that of the Empire, and
+                     which coincided point for point with it. The following Generations, who were not so
+                     fond of the Study of Cartography as their Forebears had been, saw that that vast Map
+                     was Useless, and not without some Pitilessness was it, that they delivered it up to the
+                     Inclemencies of Sun and Winters. In the Deserts of the West, still today, there are
+                     Tattered Ruins of that Map, inhabited by Animals and Beggars; in all the Land there is
+                     no other Relic of the Disciplines of Geography.
+                     <br>
+                     <br>
+                     - Suarez Miranda, <i>Viajes devarones prudentes</i>, Libro IV, Cap. XLV, Lerida, 1658
+
+
+	      </br>
+	</td>
+	</tr>
+    </table>
+         
+</body>
