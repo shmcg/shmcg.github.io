@@ -35,8 +35,8 @@
   <article>
     <details>
       <summary>Explicit functions requiring larger than 4.5<i>n</i> size circuits</summary>
-      <p>We exhibit a function in P that, for every ε &gt; 0, requires more than (4.5624 − ε)<i>n</i> gates even when each gate can compute any Boolean function of two bits. The key step uses graph layouts to simulate circuits below this threshold by unambiguous branching programs of linear length and width at most 2<sup>(1−δ)<i>n</i></sup>, where δ &gt; 0 depends on ε.</p>
-      <p>Applying the same simulation to a different sumset extractor gives an average-case lower bound. For some μ &gt; 0, every circuit below the threshold agrees with the function on at most a 1/2 + <i>n</i><sup>−μ</sup> fraction of inputs.</p>
+      <p>We prove that there is a function <i>F</i> in P such that, for every ε &gt; 0, <i>F</i> does not have circuits of fan-in two and size (4.5624 − ε)<i>n</i> over the full binary basis. The key lemma is a new graph-theoretic way to represent such circuits using O(<i>n</i>)-length nondeterministic (in fact, unambiguous) branching programs of width only 2<sup>(1−δ)<i>n</i></sup>, for some δ &gt; 0 depending on ε. The explicit function used is a sumset extractor of Li [Li23].</p>
+      <p>The same lemma yields an average-case lower bound: there is a function <i>G</i> in P and μ &gt; 0 such that every circuit of size (4.5624 − ε)<i>n</i> agrees with <i>G</i> on at most a 1/2 + <i>n</i><sup>−μ</sup> fraction of inputs. In this case, the explicit function used is a sumset extractor of Chattopadhyay and Liao [CL22]. The graph-theoretic bound behind these results, and the derivation of the lower bounds from it, have been formally verified in Lean 4.</p>
     </details>
     <div>Sam McGuire, Samuel Schlesinger, Ryan Williams. Submitted to STOC 2027.</div>
   </article>
