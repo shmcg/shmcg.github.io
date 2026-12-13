@@ -25,6 +25,24 @@
 
   <article>
     <details>
+      <summary>Dimension-free log-rank and lifting for AND-functions</summary>
+      <p>Let <i>s</i> be the number of nonconstant monomials with nonzero coefficients in the multilinear representation of a Boolean function <i>f</i>. We show that an AND-decision tree can compute <i>f</i> in depth O(log<sup>7</sup> <i>s</i>). This removes the factor of log <i>n</i> from the earlier bound of Knop, Lovett, McGuire, and Yuan and proves their conjecture.</p>
+      <p>For functions of the form <i>f</i>(<i>x</i> ∧ <i>y</i>), we obtain the log-rank conjecture and a query-to-communication lifting theorem independent of the input dimension. We also improve the bound on fractional monotone block sensitivity from O(log<sup>4</sup> <i>s</i>) to O(log<sup>2</sup> <i>s</i>).</p>
+    </details>
+    <div>Sam McGuire. <a href="https://eccc.weizmann.ac.il/report/2026/370/">ECCC TR26-370</a>, December 2026.</div>
+  </article>
+
+  <article>
+    <details>
+      <summary>Explicit functions requiring larger than 4.5<i>n</i> size circuits</summary>
+      <p>We exhibit a function in P that, for every ε &gt; 0, requires more than (4.5624 − ε)<i>n</i> gates even when each gate can compute any Boolean function of two bits. The key step uses graph layouts to simulate circuits below this threshold by unambiguous branching programs of linear length and width at most 2<sup>(1−δ)<i>n</i></sup>, where δ &gt; 0 depends on ε.</p>
+      <p>Applying the same simulation to a different sumset extractor gives an average-case lower bound. For some μ &gt; 0, every circuit below the threshold agrees with the function on at most a 1/2 + <i>n</i><sup>−μ</sup> fraction of inputs.</p>
+    </details>
+    <div>Sam McGuire, Samuel Schlesinger, Ryan Williams. Submitted to STOC 2027.</div>
+  </article>
+
+  <article>
+    <details>
       <summary>Models of computation between decision trees and communication</summary>
       <p>We survey recent work on the communication complexity of functions F : {0, 1}<sup>n</sup> × {0, 1}<sup>n</sup> → {0, 1} of the form f (x ∘ y) where f : {0, 1}<sup>n</sup> → {0, 1} is a total boolean function and ∘ represents either bit-wise XOR or bit-wise AND. This naturally leads to the study of models of computation that are, in a sense, 'between' communication complexity and decision tree complexity. These classes of functions capture a rich class of communication problems while simultaneously being amenable to analysis with minimal assumptions about the structure of f. This flexibility has shed new light on central topics in communication complexity, including restricted cases of the log-rank conjecture and the query-to-communication lifting methodology.</p>
     </details>
