@@ -77,11 +77,19 @@
   <article>
     <details>
       <summary>Information cost under composition</summary>
-      <p>We introduce a new framework for lifting with constant-sized gadgets. For gadgets with balanced rows and columns, we lift Fourier entropy and total influence to lower bounds on information complexity under uniform inputs. If the gadget also has a spectral gap, we lift the classical adversary bound to bounded-error randomized communication complexity, even for partial functions.</p>
-      <p>Let <i>S</i> be the information complexity of computing a gadget exactly when the players output private signs whose product equals the gadget value. For the masked version of the gadget, we show that announcing the answer exactly costs at least twice the output entropy plus <i>S</i> bits per unit of total influence. This bound is tight for parity.</p>
-      <p>For any fixed finite Boolean gadget under a fixed full-support product distribution, the information complexity of computing the XOR of <i>n</i> independent copies with error ε &lt; 1/2 is (1 − 2ε)<i>nS</i> + O(√<i>n</i>). For the cyclic switch under uniform inputs, we obtain (5/2)(1 − 2ε)<i>n</i> + O(1).</p>
+      <p>We introduce a new framework for lifting with constant-sized gadgets. The broader project establishes four lifting theorems.</p>
+      <ol>
+        <li><strong>Nullstellensatz degree.</strong> Over any field, degree <i>d</i> gives a 2<sup>Ω(<i>d</i>)</sup> lower bound on algebraic tiling rank and an Ω(<i>d</i>) lower bound on real communication complexity.</li>
+        <li><strong>Certificate complexity.</strong> If an input requires a certificate of size <i>d</i>, at least 2<sup><i>d</i></sup> sound rectangles are needed to cover the fiber of that input alone. This gives a lower bound of <i>d</i> bits on nondeterministic communication.</li>
+        <li><strong>Conical degree.</strong> Approximate conical degree <i>d</i> lifts to approximate nonnegative rank at least 2<sup>Ω(<i>d</i>)</sup>.</li>
+        <li><strong>Sum-of-squares degree.</strong> Approximate sum-of-squares degree <i>d</i> lifts to approximate positive semidefinite rank at least 2<sup>Ω(<i>d</i>)</sup>. A constant-sized gadget suffices when <i>d</i> is linear in the input length.</li>
+      </ol>
+      <p>In the last two theorems, we consider functions with values in [0, 1]. For any fixed 0 ≤ ξ &lt; δ &lt; 1, we measure degree at error δ and rank at entrywise error ξ.</p>
+      <p>We exhibit <i>n</i>-variable functions with linear-size monotone Boolean circuits that require 2<sup>Ω(<i>n</i>/log <i>n</i>)</sup> leaves in any monotone real formula and at least that many rows in any monotone span program over any field.</p>
+      <p>For every fixed 0 &lt; ε &lt; 1, any common LP or SDP relaxation that approximates Max 3-XOR on <i>n</i> variables within a factor of 2 − ε must have size 2<sup>Ω<sub>ε</sub>(<i>n</i>)</sup>, measured in LP inequalities or SDP matrix dimension.</p>
+      <p>The accompanying paper studies information complexity. For gadgets with balanced rows and columns, we lift Fourier entropy and total influence to information lower bounds under uniform inputs. We also determine the leading term in the information cost of computing the XOR of independent copies of any fixed finite Boolean gadget under a fixed full-support product distribution.</p>
     </details>
-    <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/information-composition.pdf">pdf</a>]</div>
+    <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/information-composition.pdf">pdf</a>] [<a href="https://github.com/shmcg/lifting#constant-size-lifting">Lean formalizations of the lifting theorems</a>]</div>
   </article>
 
   <h3> Theses, surveys, etc. </h3>
