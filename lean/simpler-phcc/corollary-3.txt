@@ -1,0 +1,18 @@
+PHCC.corollary_3 (geo2 : Geometry 2) (geo3 : Geometry 3) (F : ℕ → ℕ → Bool) :
+  ((∃ C, ∀ᶠ (n : ℕ) in Filter.atTop, ↑(Influence.maxInfluence (F n) n) ≤ 2 ^ (-↑n + Real.logb 2 ↑n ^ C)) ↔
+      PolyQuery 0 F) ∧
+    (PolyQuery 0 F ↔ intersection F ∈ Sigma2cc ∩ Pi2cc) ∧
+      (intersection F ∈ Sigma2cc ∩ Pi2cc ↔ intersection F ∈ PHcc) ∧
+        ((∀ (C : ℕ), ∀ᶠ (n : ℕ) in Filter.atTop, 2 ^ (-↑n + Real.logb 2 ↑n ^ C) < ↑(Influence.maxInfluence (F n) n)) →
+          intersection F ∉ PHcc)
+PHCC.threshold_protocols {n u : ℕ} (F : ℕ → Bool) (hc : Central F n u 1) :
+  Sigma2At (levelTwoCost n u) (Lift and F n) ∧ Sigma2At (levelTwoCost n u) fun x y => !Lift and F n x y
+PHCC.parallel_intersection_iff (geo2 : Geometry 2) (geo3 : Geometry 3) (F : ℕ → ℕ → Bool) :
+  intersection F ∈ ParallelNPcc ↔ intersection F ∈ PHcc
+PHCC.large_influence_escapes_every_depth (geo2 : Geometry 2) (geo3 : Geometry 3) {F : ℕ → ℕ → Bool}
+  (h : LargeMaxInfluence F) (d : ℕ) (b : ℕ → ℕ) (hb : PL b) :
+  ∀ᶠ (n : ℕ) in Filter.atTop, ¬RC 0 (2 ^ b n) d (intersection F n)
+'PHCC.corollary_3' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PHCC.threshold_verifiers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PHCC.small_influence_second' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PHCC.large_influence_escapes_every_depth' depends on axioms: [propext, Classical.choice, Quot.sound]
