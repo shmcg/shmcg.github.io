@@ -94,9 +94,9 @@
 
   <article id="simpler-phcc">
     <details>
-      <summary>Simpler Lower Bounds for PH<sup>cc</sup></summary>
-      <p>Recent work used OpenAI’s tensor geometry framework to prove rigidity bounds for the Walsh–Hadamard matrix and thereby show that PH<sup>cc</sup> ⊊ PSPACE<sup>cc</sup>. We give a general characterization that yields several PH<sup>cc</sup> lower bounds by a single argument. For every symmetric Boolean function <i>f</i>, the intersection predicate <i>f</i>(<i>x</i> ∧ <i>y</i>) lies in PH<sup>cc</sup> if and only if <i>f</i> lies in AC<sup>0</sup>. Equivalently, <i>f</i> is constant on all but a polylogarithmic number of Hamming layers at each end of the cube.</p>
-      <p>We also characterize symmetric predicates computable by quasipolynomial-size AC<sup>0</sup>[<i>p</i>] circuits over rectangles. For intersection predicates, membership is equivalent to polylogarithmic probabilistic degree over 𝔽<sub><i>p</i></sub>. The proof extends to every fixed Boolean gadget that depends on both players.</p>
+      <summary>Probabilistic Degree Lifting and the Communication Polynomial Hierarchy</summary>
+      <p>We prove a lifting theorem from probabilistic degree to probabilistic rank. Let <i>f</i> be a symmetric Boolean function of probabilistic degree <i>d</i> over a fixed prime field 𝔽<sub><i>p</i></sub>. If <i>r</i> is the probabilistic rank of the matrix <i>f</i>(<i>x</i> ∧ <i>y</i>) over the same field, then log(1 + <i>r</i>) = Ω<sub><i>p</i></sub>(<i>d</i>). Both measures allow error 1/3 at each input.</p>
+      <p>Our proof uses rigidity bounds from OpenAI’s tensor geometry framework. We show that low probabilistic rank forces the values of <i>f</i> on Hamming layers to repeat with a short prime-power period away from the two ends. We deduce that <i>f</i>(<i>x</i> ∧ <i>y</i>) lies in the communication polynomial hierarchy PH<sup>cc</sup> if and only if <i>f</i> lies in AC<sup>0</sup>. For every fixed Boolean gadget that depends on both players, we characterize the symmetric lifts in PH<sup>cc</sup> and in quasipolynomial-size AC<sup>0</sup>[<i>p</i>] over rectangles.</p>
     </details>
     <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/simpler-phcc.pdf">pdf</a>]</div>
   </article>
