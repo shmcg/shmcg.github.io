@@ -76,20 +76,17 @@
 
   <article>
     <details>
-      <summary>Information cost under composition</summary>
-      <p>We introduce a new framework for lifting with constant-sized gadgets. The broader project establishes four lifting theorems.</p>
+      <summary>Recovery theorems for constant-size lifting</summary>
+      <p>We introduce a new framework for lifting with constant-sized gadgets. A single 252 × 192 Boolean gadget gives four lifting theorems.</p>
       <ol>
-        <li><strong>Nullstellensatz degree.</strong> Over any field, degree <i>d</i> gives a 2<sup>Ω(<i>d</i>)</sup> lower bound on algebraic tiling rank and an Ω(<i>d</i>) lower bound on real communication complexity.</li>
-        <li><strong>Certificate complexity.</strong> If an input requires a certificate of size <i>d</i>, at least 2<sup><i>d</i></sup> sound rectangles are needed to cover the fiber of that input alone. This gives a lower bound of <i>d</i> bits on nondeterministic communication.</li>
-        <li><strong>Conical degree.</strong> Approximate conical degree <i>d</i> lifts to approximate nonnegative rank at least 2<sup>Ω(<i>d</i>)</sup>.</li>
-        <li><strong>Sum-of-squares degree.</strong> Approximate sum-of-squares degree <i>d</i> lifts to approximate positive semidefinite rank at least 2<sup>Ω(<i>d</i>)</sup>. A constant-sized gadget suffices when <i>d</i> is linear in the input length.</li>
+        <li><strong>Nullstellensatz degree.</strong> Over every field, degree <i>d</i> gives total algebraic tiling rank at least 2<sup><i>d</i>/2</sup> and deterministic communication complexity at least <i>d</i>/2 bits.</li>
+        <li><strong>Certificate complexity.</strong> If every valid answer at an input requires a certificate of size at least <i>d</i>, covering the fiber of that input alone requires at least 4<sup><i>d</i></sup> sound rectangles, even fractionally.</li>
+        <li><strong>Conical degree.</strong> For functions into [0, 1] and fixed errors 0 ≤ ξ &lt; δ &lt; 1, conical degree <i>d</i> at error δ gives nonnegative rank at least 2<sup>Ω(<i>d</i>)</sup> at entrywise error ξ. The query partition bound also lifts to the communication partition bound at the same error.</li>
+        <li><strong>Threshold degree.</strong> For partial symmetric Boolean functions, threshold degree <i>d</i> gives sign rank at least (√84 − 1)<sup><i>d</i></sup>.</li>
       </ol>
-      <p>In the last two theorems, we consider functions with values in [0, 1]. For any fixed 0 ≤ ξ &lt; δ &lt; 1, we measure degree at error δ and rank at entrywise error ξ.</p>
-      <p>We exhibit <i>n</i>-variable functions with linear-size monotone Boolean circuits that require 2<sup>Ω(<i>n</i>/log <i>n</i>)</sup> leaves in any monotone real formula and at least that many rows in any monotone span program over any field.</p>
-      <p>For every fixed 0 &lt; ε &lt; 1, any common LP or SDP relaxation that approximates Max 3-XOR on <i>n</i> variables within a factor of 2 − ε must have size 2<sup>Ω<sub>ε</sub>(<i>n</i>)</sup>, measured in LP inequalities or SDP matrix dimension.</p>
-      <p>The accompanying paper studies information complexity. For gadgets with balanced rows and columns, we lift Fourier entropy and total influence to information lower bounds under uniform inputs. We also determine the leading term in the information cost of computing the XOR of independent copies of any fixed finite Boolean gadget under a fixed full-support product distribution.</p>
+      <p>We give <i>n</i>-variable functions with linear-size monotone Boolean circuits that require 2<sup>Ω(<i>n</i>/log <i>n</i>)</sup> leaves in binary monotone Boolean formulas. The same lower bound holds for the number of rows in monotone span programs over every field. For every fixed 0 &lt; ε &lt; 1, a common LP relaxation that approximates Max 3-XOR within a factor of 2 − ε requires 2<sup>Ω<sub>ε</sub>(<i>n</i>)</sup> inequalities.</p>
     </details>
-    <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/information-composition.pdf">pdf</a>] [<a href="https://github.com/shmcg/lifting#constant-size-lifting">Lean formalizations of the lifting theorems</a>]</div>
+    <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/recovery-theorems.pdf">pdf</a>] [<a href="https://github.com/shmcg/lifting#constant-size-lifting">Related Lean formalizations</a>]</div>
   </article>
 
   <h3> Theses, surveys, etc. </h3>
