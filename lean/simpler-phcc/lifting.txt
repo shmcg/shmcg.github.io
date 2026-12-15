@@ -1,0 +1,94 @@
+PHCC.intersection_lifting (p : ℕ) [Fact (Nat.Prime p)] (geo : Geometry p) :
+  ∃ C,
+    0 < C ∧
+      ∀ (F : ℕ → Bool) (n : ℕ),
+        ↑(probabilisticDegree p (1 / 3) fun z => F (∑ i, (z i).toNat)) ≤
+          C * Real.logb 2 (1 + ↑(probabilisticRank p (1 / 3) fun x y => F (bitOverlap x y)))
+PHCC.quantitative_lifting (p : ℕ) [Fact (Nat.Prime p)] (geo : Geometry p) :
+  ∃ C,
+    0 < C ∧
+      ∀ {X Y : Type} [inst : Fintype X] [inst_1 : Fintype Y] {g : X → Y → Bool} {s : ℕ},
+        DependsOnBoth g →
+          s = 1 ∨ s = 2 →
+            (s = 2 ↔ IsXorGadget g) →
+              ∀ (F : ℕ → Bool) (n : ℕ) (ε : ℝ),
+                0 < ε →
+                  ε ≤ 1 / 3 →
+                    ↑(profileDegree p ε F n s) ≤
+                      C * (Real.logb 2 (1 + ↑(probabilisticRank p ε (Lift g F n))) + Real.logb 2 (1 / ε))
+PHCC.quantitative_lifting_third (p : ℕ) [Fact (Nat.Prime p)] (geo : Geometry p) :
+  ∃ C,
+    0 < C ∧
+      ∀ {X Y : Type} [inst : Fintype X] [inst_1 : Fintype Y] {g : X → Y → Bool} {s : ℕ},
+        DependsOnBoth g →
+          s = 1 ∨ s = 2 →
+            (s = 2 ↔ IsXorGadget g) →
+              ∀ (F : ℕ → Bool) (n : ℕ),
+                ↑(profileDegree p (1 / 3) F n s) ≤ C * Real.logb 2 (1 + ↑(probabilisticRank p (1 / 3) (Lift g F n)))
+PHCC.quantitative_lifting_three (p : ℕ) [Fact (Nat.Prime p)] (geo : Geometry p) :
+  ∃ C,
+    0 < C ∧
+      ∀ {X Y : Type} [inst : Fintype X] [inst_1 : Fintype Y] {g : X → Y → Bool},
+        ThreeRows g ∨ ThreeRows (Function.swap g) →
+          ∀ (F : ℕ → Bool) (n : ℕ) (ε : ℝ),
+            0 < ε →
+              ε ≤ 1 / 3 →
+                ↑(probabilisticDegree p ε fun z => F (∑ i, (z i).toNat)) ≤
+                  C * Real.logb 2 (1 + ↑(probabilisticRank p ε (Lift g F n)))
+def PHCC.probabilisticRank : {X Y : Type} →
+  [Fintype X] → [Fintype Y] → (p : ℕ) → [Fact (Nat.Prime p)] → ℝ → (X → Y → Bool) → ℕ :=
+fun {X Y} [Fintype X] [Fintype Y] p [Fact (Nat.Prime p)] ε f => sInf {b | RandomRank p b ε f}
+def PHCC.RandomRank : {X Y : Type} →
+  [Fintype X] → [Fintype Y] → (p : ℕ) → [Fact (Nat.Prime p)] → ℕ → ℝ → (X → Y → Bool) → Prop :=
+fun {X Y} [Fintype X] [Fintype Y] p [Fact (Nat.Prime p)] b ε f =>
+  ∃ Ω x P w,
+    (∀ (a : Ω), 0 ≤ w a) ∧
+      ∑ a, w a = 1 ∧
+        (∀ (a : Ω), (P a).rank ≤ b) ∧ ∀ (x_1 : X) (y : Y), (∑ a, if P a x_1 y = ↑(f x_1 y).toNat then 0 else w a) ≤ ε
+def PHCC.probabilisticDegree : (p : ℕ) → [Fact (Nat.Prime p)] → {n : ℕ} → ℝ → (Bits n → Bool) → ℕ :=
+fun p [Fact (Nat.Prime p)] {n} ε f => sInf {d | RandomDegree p d ε f}
+def PHCC.RandomDegree : (p : ℕ) → [Fact (Nat.Prime p)] → {n : ℕ} → ℕ → ℝ → (Bits n → Bool) → Prop :=
+fun p [Fact (Nat.Prime p)] {n} d ε f =>
+  ∃ Ω x P w,
+    (∀ (a : Ω), 0 ≤ w a) ∧
+      ∑ a, w a = 1 ∧
+        (∀ (a : Ω), MultilinearAt d (P a)) ∧ ∀ (x_1 : Bits n), (∑ a, if P a x_1 = ↑(f x_1).toNat then 0 else w a) ≤ ε
+def PHCC.MultilinearAt : {n : ℕ} → {K : Type} → [Field K] → ℕ → (Bits n → K) → Prop :=
+fun {n} {K} [Field K] d P =>
+  ∃ a, (∀ (S : Finset (Fin n)), d < S.card → a S = 0) ∧ ∀ (x : Bits n), P x = ∑ S, a S * ∏ i ∈ S, ↑(x i).toNat
+def PHCC.profileDegree : (p : ℕ) → [Fact (Nat.Prime p)] → ℝ → (ℕ → Bool) → ℕ → ℕ → ℕ :=
+fun p [Fact (Nat.Prime p)] ε F n s => Finset.univ.sup fun i => probabilisticDegree p ε (weightSlice F n s ↑i)
+def PHCC.weightSlice : (ℕ → Bool) → (n s i : ℕ) → Bits ((n - i) / s) → Bool :=
+fun F n s i x => F (i + s * ∑ j, (x j).toNat)
+def PHCC.Geometry : ℕ → Prop :=
+fun p =>
+  ∃ K x,
+    ∃ (_ : IsAlgClosed K) (_ : CharP K p),
+      ∀ (m : ℕ), 64 ≤ m → ∀ (c : K), c ≠ 0 → c ≠ 1 → ∃ P, PriceRules (↑m) (kernelMat m c) P
+structure PHCC.PriceRules.{u_1, u_2} {ι : Type u_1} {F : Type u_2} [Fintype ι] [Field F] (m : ℝ) (K : Matrix ι ι F)
+  (P : Matrix ι ι F → ℝ → ℝ → WithBot ℝ) : Prop
+number of parameters: 7
+fields:
+  PHCC.PriceRules.split : ∀ (A : Matrix ι ι F) (u v a b : ℝ),
+      0 ≤ u → 0 ≤ v → 0 ≤ a → 0 ≤ b → P A (u + a) (v + b) ≤ P A u v + P A a b
+  PHCC.PriceRules.support : ∀ (A : Matrix ι ι F) (u : ℝ), 0 ≤ u → P A u 0 = axisPrice (supportCount A) u
+  PHCC.PriceRules.rank : ∀ (A : Matrix ι ι F) (v : ℝ), 0 ≤ v → P A 0 v = axisPrice A.rank v
+  PHCC.PriceRules.upper : ∀ (A : Matrix ι ι F) (u v : ℝ), 0 ≤ u → 0 ≤ v → P A u v ≤ ↑(m * (u + √(u ^ 2 + v ^ 2)))
+  PHCC.PriceRules.attained : ∀ (u v : ℝ), 0 ≤ u → 0 ≤ v → P K u v = ↑(m * (u + √(u ^ 2 + v ^ 2)))
+  PHCC.PriceRules.sum : ∀ (A B : Matrix ι ι F) (u v : ℝ),
+      0 ≤ u → 0 ≤ v → P (A + B) u v ≤ max (P A u v) (P B u v) + ↑(u + v)
+constructor:
+  PHCC.PriceRules.mk.{u_1, u_2} {ι : Type u_1} {F : Type u_2} [Fintype ι] [Field F] {m : ℝ} {K : Matrix ι ι F}
+    {P : Matrix ι ι F → ℝ → ℝ → WithBot ℝ}
+    (split :
+      ∀ (A : Matrix ι ι F) (u v a b : ℝ), 0 ≤ u → 0 ≤ v → 0 ≤ a → 0 ≤ b → P A (u + a) (v + b) ≤ P A u v + P A a b)
+    (support : ∀ (A : Matrix ι ι F) (u : ℝ), 0 ≤ u → P A u 0 = axisPrice (supportCount A) u)
+    (rank : ∀ (A : Matrix ι ι F) (v : ℝ), 0 ≤ v → P A 0 v = axisPrice A.rank v)
+    (upper : ∀ (A : Matrix ι ι F) (u v : ℝ), 0 ≤ u → 0 ≤ v → P A u v ≤ ↑(m * (u + √(u ^ 2 + v ^ 2))))
+    (attained : ∀ (u v : ℝ), 0 ≤ u → 0 ≤ v → P K u v = ↑(m * (u + √(u ^ 2 + v ^ 2))))
+    (sum : ∀ (A B : Matrix ι ι F) (u v : ℝ), 0 ≤ u → 0 ≤ v → P (A + B) u v ≤ max (P A u v) (P B u v) + ↑(u + v)) :
+    PriceRules m K P
+'PHCC.intersection_lifting' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PHCC.quantitative_lifting' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PHCC.quantitative_lifting_third' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PHCC.quantitative_lifting_three' depends on axioms: [propext, Classical.choice, Quot.sound]

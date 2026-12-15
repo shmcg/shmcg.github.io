@@ -1,20 +1,46 @@
 # Probabilistic Degree Lifting and the Communication Polynomial Hierarchy
 
-Lean companion to the [December 15, 2026 research draft](https://shmcg.github.io/papers/simpler-phcc.pdf). The [archived revision](https://github.com/shmcg/shmcg.github.io/blob/1f56a3c0fede8c81ff6f963d53e13d0ee818d5c0/papers/simpler-phcc.pdf) identifies the exact manuscript checked.
+Lean companion to the [December 15, 2026 research draft](https://shmcg.github.io/papers/simpler-phcc.pdf). [Download the project](https://shmcg.github.io/lean/simpler-phcc-lean.zip) or read the [checked statements and definitions](lifting.txt).
 
-[Download the Lean project (.zip)](https://shmcg.github.io/lean/simpler-phcc-lean.zip) · [Read the source](SimplerPHCC.lean) · [Axiom checks](axioms.txt) · [Build instructions](#reproduce-the-check)
+## Probabilistic degree lifting
 
-## What the check establishes
+Lean proves Theorems 1 and 17 **assuming the tensor price properties in §2**. The external hypothesis `Geometry p` is explicit in each theorem. It supplies the prices for the exponential intersection kernels. Lean checks the deduction of the rigidity inequality, the quantitative lifting argument and the small-error refinement.
+
+For a symmetric Boolean function $f(z)=F(|z|)$, Theorem 1 gives a constant $C_p$ depending only on the prime $p$ such that
+
+$$
+\mathrm{pdeg}^{p}_{1/3}(f) \le C_p \log_2\!\left(1+\mathrm{prank}^{p}_{1/3}(f(x\wedge y))\right).
+$$
+
+For Theorem 17 let $R=\log_2(1+\mathrm{prank}^{p}_{\varepsilon}(M_{F,g}))$. The gadget $g$ is finite and depends on both players. The quantity $D$ is the probabilistic degree of $f$ for a non-XOR gadget. For an XOR gadget it is the larger of the degrees of the even and odd weight profiles. The constants are uniform in the length, profile, gadget and accuracy, with $0<\varepsilon\le 1/3$.
+
+| Result | Lean declaration | Bound |
+|---|---|---|
+| Theorem 1, intersection | [`intersection_lifting`](SimplerPHCC.lean#L11294) | Degree at error $1/3$ is at most $C_p R$. |
+| Theorem 17, variable error | [`quantitative_lifting`](SimplerPHCC.lean#L11237) | $D\le C_p(R+\log_2(1/\varepsilon))$ |
+| Theorem 17, constant error | [`quantitative_lifting_third`](SimplerPHCC.lean#L11260) | $D\le C_p R$ at error $1/3$, including rank zero. |
+| Theorem 17, three distinct rows or columns | [`quantitative_lifting_three`](SimplerPHCC.lean#L11276) | Degree is at most $C_p R$ for the entire error range. |
+
+The two numerical minima use **arbitrary real probability weights**, with the error bounded at every input and the rank or degree bounded on each outcome. Over a prime field there are only finitely many possible matrices and multilinear polynomials at each length. `rank_witness` and `degree_witness` prove attainment. `RandomRank.uniform` reduces weighted witnesses to uniform finite seeds at the same error with at most a factor of five in log rank. `deg_iff_multilinear` identifies the degree rules on the Boolean cube with multilinear expansion.
+
+### Proof guide
+
+1. **Count residues by rank.** `Count.counting` uses base-$p$ carries on blocks and sampling with replacement. `Joint.map₂` combines two matrix estimators on their common good set and allows arbitrary decoding of the two outputs. `modular_overlap` applies the estimate to the intersection size. This argument bounds rank directly and bypasses the general monomial-count statement in §8.
+2. **Recover a period.** `PRankAt.padded` amplifies the error bound and restricts the lift. `shift_decode` fixes approximations separately on each residue class. `sharp_rigid` rules out the resulting approximation to an exponential kernel. `quantitative_period` gives a period $s p^a$ with $p^a\le C_p Z k$ after trimming $5Z^2k$ layers from each end, at precision $k$ and a sufficiently large scale $Z$.
+3. **Build the polynomials.** `tail_degree` proves simultaneous low-weight indicators using a randomized test for small weights and recursive sampling. `central_degree` corrects a periodic function on both tails. `dyadic_lifting` chooses $Z$ and obtains one additional bit of output accuracy. This absorbs rounding of the original real error parameter.
+4. **Remove the log-error term for three rows or columns.** With log-rank budget $r$ and $3(r+1)\le k$, `PRankAt.three_exact` proves exact degree at most $r$ without any price hypothesis. `three_rank` detects a nonzero iterated difference on a restricted submatrix. At the remaining accuracies the general lifting bound suffices.
+
+To inspect the four results, their definitions and the price assumptions, run `lake env lean CheckLifting.lean` after building. The output is saved in [lifting.txt](lifting.txt).
+
+## Qualitative classifications
 
 Lean proves both directions of the qualitative circuit classifications in Sections 1–7, conditional on the tensor price properties in Section 2. It proves the sensitivity identities and the characterizations using probabilistic rank and probabilistic degree. It also checks specific finite estimates, including the depth-sensitive rank simulation for signed circuits.
 
-The tensor price theorem is an [explicit hypothesis](SimplerPHCC.lean#L1478). The quantitative lifting bound in Theorem 1 and the results in Sections 8–14 remain outside this formalization.
-
-The central example is [`PHCC.intersection_classification`](SimplerPHCC.lean#L6544). For symmetric functions, membership of the AND lift in the communication polynomial hierarchy is equivalent to polynomial-size ordinary AC⁰. The same theorem characterizes membership by the first moment of the squared Walsh coefficients. The theorem takes two explicit geometric premises, one in characteristic 2 and one in characteristic 3.
+The central example is `PHCC.intersection_classification`. For symmetric functions, membership of the AND lift in the communication polynomial hierarchy is equivalent to polynomial-size ordinary AC⁰. The same theorem characterizes membership by the first moment of the squared Walsh coefficients. The theorem takes two explicit geometric premises, one in characteristic 2 and one in characteristic 3.
 
 ## Corollary 3 on page 2
 
-Start with [`PHCC.corollary_3`](SimplerPHCC.lean#L7308) in `section PartCollapse`. The statement uses a maximum over actual single-coordinate flip counts, normalized by the size of the cube. For symmetric families it proves that the following are equivalent.
+Start with `PHCC.corollary_3` in `section PartCollapse`. The statement uses a maximum over actual single-coordinate flip counts, normalized by the size of the cube. For symmetric families it proves that the following are equivalent.
 
 1. For some fixed natural number C and all sufficiently large n, maximum influence is at most $2^{-n+(\log_2 n)^C}$.
 2. The ordinary function has polynomial-size AC⁰ circuits.
@@ -31,7 +57,7 @@ The full equivalence uses `Geometry 2` and `Geometry 3` through the existing cla
 * `Sigma2At` uses an existential message followed by a universal choice of a forbidden rectangle. The players need just two local membership bits after the messages. `sigma2_iff_partition` verifies the family-level equivalence with a verifier specified by a bounded partition into rectangles. `Sigma2At.to_rc` embeds this model in the circuit definition of PHᶜᶜ.
 * `large_influence_escapes_every_depth` proves eventual exclusion at each fixed depth and polylogarithmic log fan-in if the strict reverse inequality holds eventually for every C. Its proof sets the profile to zero at lengths where the proposed bound fails. The resulting family lies in PHᶜᶜ, so its influence bound rules out all sufficiently large lengths where the original profile was retained.
 
-The file [`corollary-3.txt`](corollary-3.txt) records the checked statements and selected dependencies. After the main build, run `lake env lean CheckCorollary.lean` to inspect them.
+The file `corollary-3.txt` records the checked statements and selected dependencies. After the main build, run `lake env lean CheckCorollary.lean` to inspect them.
 
 ## Reproduce the check
 
@@ -43,7 +69,7 @@ lake build SimplerPHCC
 lake env leanchecker -v SimplerPHCC
 ```
 
-To reproduce the specific list of 70 axiom reports, run
+To reproduce the specific list of 100 axiom reports, run
 
 ```sh
 lake env lean -DwarningAsError=true SimplerPHCC.lean > actual.txt
@@ -54,12 +80,16 @@ The release build used the pinned dependencies from a local cache. Lean elaborat
 
 ## Reading the source
 
-All declarations below are in namespace `PHCC`. The file has no local imports. Start at `section PartHeadline` near the end. To inspect the types in Lean, use the following commands after importing the module.
+All declarations below are in namespace `PHCC`. The file has no local imports. Start at `section PartQuantitative` for lifting and `section PartHeadline` for the classifications. To inspect the types in Lean, use the following commands after importing the module.
 
 ```lean
 import SimplerPHCC
 #print PHCC.Geometry
 #print PHCC.PriceRules
+#check PHCC.intersection_lifting
+#check PHCC.quantitative_lifting
+#check PHCC.quantitative_lifting_third
+#check PHCC.quantitative_lifting_three
 #check PHCC.corollary_3
 #check PHCC.threshold_verifiers
 #check PHCC.large_influence_escapes_every_depth
@@ -91,6 +121,6 @@ import SimplerPHCC
 * `Geometry p` supplies an algebraically closed field of characteristic p and, for every m ≥ 64 and scalar c distinct from zero and one, prices satisfying `PriceRules` for the matrix with entries c raised to the intersection size. The rules specify the two axes, splitting, a universal upper bound, attainment by that matrix, and a bound under addition. The manuscript cites the tensor-geometry theorems for this input, with the full-support case discussed by [Cao, Qi and Wang, p. 12](https://arxiv.org/abs/2612.21418v1). This project does not construct the spectral point or the prices.
 * `RC` and `QC` use fan-in and depth. Depth is fixed for the small circuit classes. Unfolding a circuit of fan-in W and depth d uses at most (W+1) to the power d+1 nodes. Thus the polynomial and quasipolynomial size conventions agree at fixed depth. Polylogarithmic depth and quasipolynomial fan-in still give quasipolynomial size. The names `PHcc` and `PSPACEcc` use these nonuniform circuit definitions directly. Equivalence to protocol definitions is background.
 * In these models p = 0 disables modular gates. The ordinary constructors charge one layer for negation. `SignedQC` permits free negations for depth-sensitive estimates. OR follows by De Morgan's law.
-* `PL` means bounded eventually by a fixed power of the binary integer logarithm plus two. In `AtDegree` and `AtQuery` the family keeps its ambient index n. Each residue class has its own input length, proportional to n. `PLRank` and `PLDegree` require pointwise success on at least two thirds of a finite uniform seed space. Over a finite field, the usual arbitrary-distribution convention gives the same existence question by rational feasibility and repetition of witnesses. That convention change is external to the Lean development.
+* `PL` means bounded eventually by a fixed power of the binary integer logarithm plus two. In `AtDegree` and `AtQuery` the family keeps its ambient index n. Each residue class has its own input length, proportional to n. `PLRank` and `PLDegree` require pointwise success on at least two thirds of a finite uniform seed space. Over a finite field, the usual arbitrary-distribution convention gives the same existence question by rational feasibility and repetition of witnesses. The numerical lifting results above handle real weights directly and do not require this convention change.
 * The formal lower-bound argument uses a finite list of inputs when fixing a seed. Each shifted approximation is required on the same uniform list before taking the union bound. The pointwise versions use an explicit amplification proof. The qualitative route does not require the later sharp estimates.
-* The sharp rank-or-period tradeoff, the quantitative degree lifting theorem, and the correlation and coin bounds are outside the qualitative check. This also applies to their quantitative consequences mentioned earlier in the paper.
+* The quantitative verification covers Theorems 1 and 17 and the intermediate bounds described above. The standalone sparse monomial-count estimate, the full set of other consequences in §§8–10, and the correlation, coin and other claims of §§11–14 are outside this check. The project does not certify priority or novelty.

@@ -28,20 +28,25 @@ import Mathlib.Data.Nat.Sqrt
 import Mathlib.Data.Nat.Choose.Central
 import Mathlib.Data.ZMod.Basic
 import Mathlib.Algebra.Field.ZMod
+import Mathlib.Analysis.Complex.Exponential
+import Mathlib.Algebra.BigOperators.Field
+import Mathlib.Data.Nat.Dist
+import Mathlib.FieldTheory.Finite.Basic
 
 /-!
 # Probabilistic Degree Lifting and the Communication Polynomial Hierarchy
 
 A self-contained Lean source file apart from the Mathlib imports above.
 The main results are in namespace PHCC. A list of axiom checks follows
-the last theorem. Search for "section PartCollapse" for Corollary 3,
+the last theorem. See "section PartQuantitative" for Theorems 1 and 17,
+"section PartCollapse" for Corollary 3,
 "section PartParallelNP" for the two protocols, and "section PartHeadline"
 for the main qualitative classifications.
 
 The external tensor price theorem enters as an ordinary parameter
 of type Geometry p. Its consequences, including the numerical rigidity
-bound, are proved here. The file covers the qualitative classifications
-and their applications. See README.md for the quantitative scope.
+bound, are proved here. Quantitative lifting uses numerical minima over arbitrary real
+weights. See README.md for the proof outline and remaining scope.
 -/
 
 
@@ -3295,7 +3300,7 @@ private theorem warmup (P : Ω → Z → K) (f : Z → Bool) (z : Z)
 
 
 omit [Nonempty Ω] in
-private theorem double_accuracy (P : Ω → Z → K) (f : Z → Bool) (z : Z) (k : ℕ)
+theorem double_accuracy (P : Ω → Z → K) (f : Z → Bool) (z : Z) (k : ℕ)
     (he : 3 * 2^k * errors P f z ≤ Fintype.card Ω) :
     3 * 2^(k+k) * errors (triple P) f z ≤ Fintype.card (Ω × Ω × Ω) := by
   have h := (Nat.le_add_right _ _).trans (triple_errors P f z)
@@ -5539,7 +5544,7 @@ theorem rk_field_map {L : Type} [Field L] (φ : K →+* L) (A : Matrix X Y K) :
       simp only [Matrix.of_apply,h,map_sum,map_mul])
   simpa only [Fintype.card_fin] using h'
 
-private theorem rank_maj3 (A B C : Matrix X Y K) (R : ℕ) (hR : 1 ≤ R)
+theorem rank_maj3 (A B C : Matrix X Y K) (R : ℕ) (hR : 1 ≤ R)
     (ha : A.rank ≤ R) (hb : B.rank ≤ R) (hc : C.rank ≤ R) :
     Matrix.rank (Matrix.of fun x y => maj3 (A x y) (B x y) (C x y)) ≤ 4*R^3 := by
   let U := Matrix.of fun x y => A x y * B x y
@@ -7322,6 +7327,3984 @@ end PHCC
 
 end PartCollapse
 
+
+/-! ## Joint -/
+section PartJoint
+
+/-! Low-rank simultaneous estimators. A single good set works for every
+postprocessing of the output. Tensoring the two rank decompositions
+permits arbitrary joint decoding with no charge for the output alphabet. -/
+
+namespace PHCC
+open scoped Classical
+
+variable {X Y K : Type} [Fintype X] [Fintype Y] [Field K]
+
+def Joint (K : Type) [Field K] (d k : ℕ) (V : X → Y → ℕ) : Prop :=
+  ∃ (I : Type) (_ : Fintype I) (R : ℕ) (M : I → Matrix X Y K) (v : I → ℕ)
+      (G : X × Y → Prop), Fintype.card I * R ≤ 2^d ∧ (∀ i, (M i).rank ≤ R) ∧
+    (2^k * (∑ z, if G z then 0 else 1) ≤ Fintype.card (X × Y)) ∧
+    ∀ z, G z → ∀ f : ℕ → K, (∑ i, f (v i) * M i z.1 z.2) = f (V z.1 z.2)
+
+variable {V W U : X → Y → ℕ} {d d' k k' : ℕ}
+
+lemma Joint.weaken (h : Joint K d k V) (hd : d ≤ d') (hk : k' ≤ k) :
+    Joint K d' k' V := by
+  obtain ⟨I,i,R,M,v,G,hc,hr,he,hg⟩ := h
+  refine ⟨I,i,R,M,v,G,hc.trans (Nat.pow_le_pow_right (by decide) hd),hr,?_,hg⟩
+  exact (Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) hk)).trans he
+
+lemma Joint.map₂ (h : Joint K d (k+1) V) (h' : Joint K d' (k+1) W)
+    (g : ℕ → ℕ → ℕ) : Joint K (d+d') k (fun x y => g (V x y) (W x y)) := by
+  obtain ⟨I,i,R,M,v,G,hc,hr,he,hg⟩ := h
+  obtain ⟨J,j,S,N,w,H,hc',hr',he',hg'⟩ := h'
+  refine ⟨I × J, inferInstance, R*S,
+    fun a => Matrix.of fun x y => M a.1 x y * N a.2 x y,
+    fun a => g (v a.1) (w a.2), fun z => G z ∧ H z, ?_, ?_, ?_, ?_⟩
+  · rw [Fintype.card_prod, mul_mul_mul_comm, pow_add]
+    exact Nat.mul_le_mul hc hc'
+  · exact fun a => (rk_pointwise_mul _ _).trans (Nat.mul_le_mul (hr _) (hr' _))
+  · have h : (∑ z, @ite ℕ (G z ∧ H z) (Classical.propDecidable _) 0 1) ≤
+        (∑ z, if G z then 0 else 1) + ∑ z, if H z then 0 else 1 := by
+      rw [← Finset.sum_add_distrib]
+      exact Finset.sum_le_sum fun z _ => by by_cases a : G z <;> by_cases b : H z <;> simp [a,b]
+    apply (Nat.mul_le_mul_left (2^k) h).trans
+    rw [Nat.mul_add]
+    rw [pow_succ, mul_right_comm] at he he'
+    omega
+  · intro z hz f
+    simp only [Fintype.sum_prod_type, Matrix.of_apply]
+    rw [← hg z hz.1 (fun a => f (g a (W z.1 z.2)))]
+    apply Finset.sum_congr rfl
+    intro a _
+    rw [← hg' z hz.2 (fun b => f (g (v a) b)), Finset.sum_mul]
+    exact Finset.sum_congr rfl fun b _ => by ring
+
+lemma Joint.correct {P : X × Y → Prop} [DecidablePred P]
+    (h : Joint K d (k+1) V)
+    (he : 2^(k+1) * (∑ z, if P z then 0 else 1) ≤ Fintype.card (X × Y))
+    (hg : ∀ z : X × Y, P z → V z.1 z.2 = W z.1 z.2) :
+    Joint K d k W := by
+  obtain ⟨I,i,R,M,v,G,hc,hr,hf,hm⟩ := h
+  refine ⟨I,i,R,M,v,fun z => G z ∧ P z,hc,hr,?_,fun z hz f => ?_⟩
+  · have h : (∑ z, @ite ℕ (G z ∧ P z) (Classical.propDecidable _) 0 1) ≤
+        (∑ z, if G z then 0 else 1) + ∑ z, if P z then 0 else 1 := by
+      rw [← Finset.sum_add_distrib]
+      exact Finset.sum_le_sum fun z _ => by by_cases a : G z <;> by_cases b : P z <;> simp [a,b]
+    apply (Nat.mul_le_mul_left (2^k) h).trans
+    rw [Nat.mul_add]
+    rw [pow_succ, mul_right_comm] at he hf
+    omega
+  · rw [hm z hz.1, hg z hz.2]
+
+lemma Joint.masks [DecidableEq K] (h : Joint K d k V) (q : ℕ) :
+    ∃ M : ℕ → Matrix X Y K, (∀ r, r < q → (M r).rank ≤ 2^d) ∧
+      2^k * (∑ z : X × Y, if (∀ r : Fin q,
+        M r.val z.1 z.2 = if V z.1 z.2 = r.val then 1 else 0) then 0 else 1) ≤
+      Fintype.card (X × Y) := by
+  obtain ⟨I,i,R,M,v,G,hc,hr,hf,hm⟩ := h
+  let a : ℕ → ℕ → K := fun r w => if w = r then 1 else 0
+  refine ⟨fun r => Matrix.of fun x y => ∑ b, a r (v b) * M b x y,
+    fun r _ => (rk_sum M (fun b => a r (v b)) R hr).trans hc, ?_⟩
+  apply le_trans _ hf
+  apply Nat.mul_le_mul_left
+  apply Finset.sum_le_sum
+  intro z _
+  by_cases hz : G z
+  · split
+    · exact Nat.zero_le _
+    · rename_i hn
+      exact (hn (fun r => hm z hz (a r.val))).elim
+  · rw [ite_eq_right hz]
+    split <;> omega
+
+end PHCC
+
+end PartJoint
+
+
+/-! ## CountCost -/
+section PartCountCost
+
+/-! Integer budgets for recursive grouping and sampling. The coefficient
+of the square root in the modular estimate is independent of the block
+size. The much larger constant in the exact estimate is paid on a
+geometrically smaller number of digits. -/
+namespace PHCC.Count
+
+def width (B d : ℕ) := d+2*B+4
+def scale (p : ℕ) := 262144*p^2
+def E (p B d n k : ℕ) := width B d * scale p * Nat.sqrt (n*k)
+def M (B d n k q : ℕ) := width B d * q + (d+1)*Nat.sqrt (n*k)/4096
+def gap (p B : ℕ) := 4096 * (scale p + p) * (3*B+4)
+
+theorem bigBlock (p : ℕ) : ∃ B : ℕ, 8 ≤ B ∧ 4 * gap p B ^ 2 ≤ 2^B := by
+  let u := 4096*(scale p + p)
+  let D := 64*(u+1)
+  have hd : 64 ≤ D := by unfold D; omega
+  have hg : 2*gap p (8*D) ≤ D^2 := by
+    change 2*(u*(3*(8*D)+4)) ≤ D^2
+    unfold D
+    nlinarith
+  have hp : D ≤ 2^D := (Nat.lt_two_pow_self).le
+  refine ⟨8*D, by omega, ?_⟩
+  calc
+    4 * gap p (8*D) ^ 2 = (2*gap p (8*D))^2 := by ring
+    _ ≤ (D^2)^2 := Nat.pow_le_pow_left hg _
+    _ ≤ ((2^D)^2)^2 := Nat.pow_le_pow_left (Nat.pow_le_pow_left hp _) _
+    _ ≤ 2^(8*D) := by
+      rw [← pow_mul, ← pow_mul]
+      exact Nat.pow_le_pow_right (by decide) (by omega)
+
+variable {p n k d B q : ℕ}
+
+lemma sqrt_shrink {m t z : ℕ} (h : z^2*(m*t) ≤ n*k) :
+    z * Nat.sqrt (m*t) ≤ Nat.sqrt (n*k) := by
+  rw [Nat.le_sqrt, mul_mul_mul_comm, ← sq z]
+  exact (Nat.mul_le_mul_left _ (Nat.sqrt_le _)).trans h
+
+lemma smaller_group (hB : 8 ≤ B) (hn : 2^B < n) :
+    n/2^B + 1 < n ∧ n ≤ (n/2^B + 1)*2^B ∧ (n/2^B + 1)*2^B ≤ 2*n := by
+  have hb : 256 ≤ 2^B := Nat.pow_le_pow_right (n := 2) (by decide) hB
+  have ha := Nat.div_mul_le_self n (2^B)
+  have hc := Nat.mul_le_mul_left (n/2^B) hb
+  have hd := Nat.mod_add_div n (2^B)
+  rw [mul_comm (2^B)] at hd
+  rw [Nat.add_mul,one_mul]
+  have := Nat.mod_lt n (show 0 < 2^B by positivity)
+  omega
+
+lemma grouped (hp : 2 ≤ p) (hk : 1 ≤ k) (hn : 2^B < n) (hb : 8 ≤ B)
+    (hB : 4 * gap p B ^ 2 ≤ 2^B) (d a : ℕ) :
+    E p B (d+B) (n/2^B+1) (k+1) +
+    M B (p*(d+B)) (n/2^B+1) (k+1) (p^a) ≤ M B d n k (p^(a+1)) := by
+  let n' := n/2^B+1
+  have hq : width B (p*(d+B)) * p^a ≤ width B d * p^(a+1) := by
+    rw [pow_succ', ← mul_assoc]
+    apply Nat.mul_le_mul_right
+    unfold width
+    nlinarith
+  have hs : gap p B * Nat.sqrt (n'*(k+1)) ≤ Nat.sqrt (n*k) := by
+    apply sqrt_shrink
+    have hc : n' * 2^B ≤ 2*n := (smaller_group hb hn).2.2
+    have hx := Nat.mul_le_mul_left n' hB
+    have hy := Nat.mul_le_mul (hx.trans hc) (by omega : k+1 ≤ 2*k)
+    nlinarith only [hy]
+  have hc : width B (d+B)*scale p + (p*(d+B)+1) ≤
+      (d+1)*((scale p + p)*(3*B+4)) := by
+    unfold width
+    nlinarith [Nat.zero_le (B*d*scale p), Nat.zero_le (B*d*p)]
+  have hw : width B (d+B)*scale p*Nat.sqrt (n'*(k+1)) +
+      (p*(d+B)+1)*Nat.sqrt (n'*(k+1)) ≤ (d+1)*Nat.sqrt (n*k)/4096 := by
+    rw [← add_mul, Nat.le_div_iff_mul_le (by decide)]
+    apply le_trans _ (Nat.mul_le_mul_left (d+1) hs)
+    apply (Nat.mul_le_mul_right 4096 (Nat.mul_le_mul_right _ hc)).trans
+    unfold gap
+    exact le_of_eq (by ring)
+  unfold E M
+  unfold n' at hw
+  omega
+
+lemma s_pos (hn : 1 ≤ n) (hk : 1 ≤ k) : 1 ≤ Nat.sqrt (n*k) := by
+  rw [Nat.le_sqrt]
+  exact Nat.mul_pos hn hk
+
+lemma small (hp : 2 ≤ p) (hn : n < 256) (hn' : 1 ≤ n) (hk : 1 ≤ k)
+    (hq : q ≤ p*(n*p+1)) (B d : ℕ) :
+    M B d n k q ≤ E p B d n k := by
+  have hq' : q+1 ≤ scale p := by
+    unfold scale
+    nlinarith [Nat.mul_le_mul_right (p*p) hn.le]
+  have hs := s_pos hn' hk
+  have hd : d+1 ≤ width B d := by unfold width; omega
+  have hc := Nat.mul_le_mul_right (Nat.sqrt (n*k)) hd
+  have hu := Nat.mul_le_mul_left (width B d) (Nat.mul_le_mul_right (Nat.sqrt (n*k)) hq')
+  have hv := Nat.mul_le_mul_left (width B d*q) hs
+  unfold M E
+  simp only [add_mul,one_mul,mul_add,←mul_assoc] at hu
+  omega
+
+lemma sampled (hp : 2 ≤ p) (hk : 1 ≤ k) (hq : q ≤ p*(2^14*p*Nat.sqrt (n*k)+1))
+    (hn : 1 ≤ n) (B d : ℕ) :
+    M B d n (k+2) q + E p B d (n/256) (k+2) ≤ E p B d n k := by
+  have hs := s_pos hn hk
+  have hq' : 2*(q+4*Nat.sqrt (n*k)) ≤ scale p * Nat.sqrt (n*k) := by
+    unfold scale
+    nlinarith [Nat.mul_le_mul_right (Nat.sqrt (n*k)) (show 4 ≤ p^2 by nlinarith),
+      Nat.mul_le_mul_left p hs, Nat.mul_le_mul_right (Nat.sqrt (n*k))
+        (show p ≤ p^2 by nlinarith)]
+  have hs' : 2 * Nat.sqrt (n/256*(k+2)) ≤ Nat.sqrt (n*k) := by
+    apply sqrt_shrink
+    nlinarith only [Nat.mul_le_mul (Nat.div_mul_le_self n 256) (show k+2 ≤ 3*k by omega)]
+  have ht : Nat.sqrt (n*(k+2)) ≤ 4 * Nat.sqrt (n*k) := by
+    apply (Nat.pow_le_pow_iff_left (by decide : (2:ℕ) ≠ 0)).mp
+    have hu := Nat.lt_succ_sqrt (n*k)
+    simp only [Nat.succ_eq_add_one] at hu
+    nlinarith [Nat.sqrt_le (n*(k+2)), Nat.mul_le_mul_left n (show k+2 ≤ 3*k by omega)]
+  have hd : d+1 ≤ width B d := by unfold width; omega
+  have ht' := Nat.mul_le_mul hd ht
+  have h₁ := Nat.mul_le_mul_left (width B d) hq'
+  have h₂ := Nat.mul_le_mul_left (width B d*scale p) hs'
+  unfold M E
+  simp only [mul_add,←mul_assoc] at h₁
+  rw [← mul_assoc, mul_comm _ 2, mul_assoc] at h₂
+  nlinarith only [h₁, h₂, ht', Nat.div_le_self ((d+1)*Nat.sqrt (n*(k+2))) 4096]
+
+end PHCC.Count
+
+end PartCountCost
+
+
+/-! ## TailMod -/
+section PartTailMod
+
+/-!
+# Exact modular indicators on the Boolean cube
+
+For q = p^a the binomial coefficient (z choose q-1), viewed modulo p,
+is the indicator of the last residue class modulo q. A constant shift of
+the upper argument selects any other residue with the same degree bound.
+-/
+
+namespace PHCC
+
+theorem Deg.rename {m n d : ℕ} {K : Type} [CommRing K] {f : Bits m → K}
+    (hf : Deg d f) (e : Fin m → Fin n) :
+    Deg d (fun x : Bits n => f (fun i => x (e i))) := by
+  induction hf with
+  | const c => exact Deg.const c
+  | var i => exact Deg.var (e i)
+  | add _ _ ha hb => exact Deg.add ha hb
+  | mul _ _ ha hb => exact Deg.mul ha hb
+  | mono h _ ih => exact Deg.mono h ih
+
+theorem Deg.sum {n d : ℕ} {K ι : Type} [CommRing K] [Fintype ι]
+    (f : ι → Bits n → K) (hf : ∀ i, Deg d (f i)) :
+    Deg d (fun x => ∑ i, f i x) := by
+  classical
+  suffices hs : ∀ s : Finset ι, Deg d (fun x => ∑ i ∈ s, f i x) from hs Finset.univ
+  intro s
+  induction s using Finset.induction_on with
+  | empty => simpa using Deg.mono (Nat.zero_le d) (Deg.const (n := n) (0 : K))
+  | @insert i s hi ih => simpa only [Finset.sum_insert hi] using Deg.add (hf i) ih
+
+namespace TailMod
+
+/-- Pascal's identity adds a Boolean variable to the upper argument. -/
+private theorem choose_deg {K : Type} [CommRing K] {n : ℕ}
+    (s : Finset (Fin n)) (c k : ℕ) :
+    Deg k (fun x : Bits n => (((∑ i ∈ s, (x i).toNat) + c).choose k : K)) := by
+  induction s using Finset.induction_on generalizing k with
+  | empty => simpa using Deg.mono (Nat.zero_le k) (Deg.const (n := n) (c.choose k : K))
+  | @insert i s hi ih =>
+    cases k with
+    | zero => simpa using Deg.const (n := n) (1 : K)
+    | succ k =>
+      have h := Deg.mul (ih k) (Deg.var i)
+      convert Deg.add h (ih (k+1)) using 1
+      funext x
+      rw [Finset.sum_insert hi, Nat.add_assoc]
+      cases x i with
+      | false => simp
+      | true => simp [Nat.add_comm 1, Nat.choose_succ_succ]
+
+/-- Lucas's theorem discards the digits of z above the first a positions
+whenever k has at most a base-p digits. -/
+theorem truncate (p : ℕ) [Fact p.Prime] (a z k : ℕ) (hk : k < p^a) :
+    z.choose k ≡ (z % p^a).choose k [MOD p] := by
+  have hp : p.Prime := Fact.out
+  induction a generalizing z k with
+  | zero =>
+    have h : k = 0 := by simpa using hk
+    simp [h, Nat.ModEq]
+  | succ a ih =>
+    refine (Choose.choose_modEq_choose_mod_mul_choose_div_nat (n := z) (k := k)).trans ?_
+    refine Nat.ModEq.trans ?_
+      (Choose.choose_modEq_choose_mod_mul_choose_div_nat (n := z % p^(a+1)) (k := k)).symm
+    rw [Nat.pow_succ', Nat.mod_mul_right_mod, Nat.mod_mul_right_div_self]
+    exact Nat.ModEq.mul_left _ (ih _ _ ((Nat.div_lt_iff_lt_mul hp.pos).mpr
+      (by rwa [← Nat.pow_succ])))
+
+theorem shifted_residue {q : ℕ} (hq : 0 < q) (z j : ℕ) :
+    (z + (q-1-j%q)) % q = q-1 ↔ z % q = j % q := by
+  have hj := Nat.mod_lt j hq
+  have h : j%q + (q-1-j%q) = q-1 := by omega
+  trans (z + (q-1-j%q) ≡ j%q + (q-1-j%q) [MOD q])
+  · unfold Nat.ModEq
+    rw [h, Nat.mod_eq_of_lt (by omega : q-1 < q)]
+  · constructor
+    · intro hz
+      simpa only [Nat.ModEq, Nat.mod_mod] using Nat.ModEq.add_right_cancel' _ hz
+    · intro hz
+      apply Nat.ModEq.add_right
+      simpa only [Nat.ModEq, Nat.mod_mod] using hz
+
+end TailMod
+
+/-- Any residue indicator modulo a prime power q has exact polynomial
+representation of degree at most q-1 on the Boolean cube. -/
+theorem deg_mod_indicator_pred (p : ℕ) [Fact p.Prime] (n a j : ℕ) :
+    Deg (p^a-1) (fun x : Bits n => if (∑ i, (x i).toNat) % p^a = j % p^a
+      then (1 : ZMod p) else 0) := by
+  have hp : p.Prime := Fact.out
+  have hq : 0 < p^a := pow_pos hp.pos _
+  convert TailMod.choose_deg (K := ZMod p) (Finset.univ : Finset (Fin n))
+    (p^a - 1 - j % p^a) (p^a - 1) using 1
+  funext x
+  rw [(ZMod.natCast_eq_natCast_iff _ _ _).mpr (TailMod.truncate p a _ _ (by omega))]
+  split
+  · rename_i h
+    rw [(TailMod.shifted_residue hq _ _).mpr h, Nat.choose_self, Nat.cast_one]
+  · rename_i h
+    have hne := mt (TailMod.shifted_residue hq _ _).mp h
+    have hh := Nat.mod_lt ((∑ i, (x i).toNat) + (p^a-1-j%p^a)) hq
+    rw [Nat.choose_eq_zero_of_lt (by omega), Nat.cast_zero]
+
+theorem deg_mod_indicator (p : ℕ) [Fact p.Prime] (n a j : ℕ) :
+    Deg (p^a) (fun x : Bits n => if (∑ i, (x i).toNat) % p^a = j % p^a
+      then (1 : ZMod p) else 0) :=
+  Deg.mono (Nat.sub_le _ _) (deg_mod_indicator_pred p n a j)
+
+end PHCC
+
+end PartTailMod
+
+
+/-! ## CarryRank -/
+section PartCarryRank
+
+namespace PHCC
+
+def BinCost {X Y : Type} [Fintype X] [Fintype Y] (K : Type) [Field K] (d : ℕ)
+    (V : X → Y → ℕ) : Prop :=
+  ∀ j : ℕ, (Matrix.of fun x y => ((V x y).choose j : K)).rank ≤ 2^(d*j)
+
+
+open Finset
+
+section Addition
+
+variable {X Y : Type} [Fintype X] [Fintype Y]
+
+private theorem bin_const (K : Type) [Field K] (d v : ℕ) :
+    BinCost (X:=X) (Y:=Y) K d (fun _ _ => v) := by
+  intro j
+  have h := rk_rect (fun _ : X => (v.choose j : K)) (fun _ : Y => (1:K))
+  simp only [mul_one] at h
+  exact h.trans (Nat.one_le_pow _ _ (by decide))
+
+/-- Vandermonde's sum has j+1 terms, each of rank at most 2^(d*j).
+The elementary bound j+1 ≤ 2^j charges one extra bit per binomial degree. -/
+theorem bin_add (K : Type) [Field K] {d : ℕ} {V W : X → Y → ℕ}
+    (hV : BinCost K d V) (hW : BinCost K d W) :
+    BinCost K (d+1) (fun x y => V x y + W x y) := by
+  intro j
+  let U := antidiagonal j
+  let A (i : ℕ) : Matrix X Y K := Matrix.of fun x y => ((V x y).choose i : K)
+  let B (i : ℕ) : Matrix X Y K := Matrix.of fun x y => ((W x y).choose i : K)
+  let C (i : ↥U) := Matrix.of fun x y => A i.val.1 x y * B i.val.2 x y
+  have hr (i : ↥U) : (C i).rank ≤ 2^(d*j) := by
+    have hi : i.val.1 + i.val.2 = j := mem_antidiagonal.mp i.property
+    refine (rk_pointwise_mul (A i.val.1) (B i.val.2)).trans
+      ((Nat.mul_le_mul (hV _) (hW _)).trans ?_)
+    rw [← pow_add, ← Nat.left_distrib, hi]
+  have h := rk_sum C (fun _ => 1) _ hr
+  have he : (Matrix.of fun x y => ((V x y + W x y).choose j : K)) =
+      (Matrix.of fun x y => ∑ i : ↥U, (1:K) * C i x y) := by
+    ext x y
+    simp only [Matrix.of_apply, Nat.add_choose_eq, Nat.cast_sum, Nat.cast_mul, one_mul,
+      C,A,B]
+    exact (sum_coe_sort U (fun i => ((V x y).choose i.1:K)*((W x y).choose i.2:K))).symm
+  rw [he]
+  apply h.trans
+  rw [Fintype.card_coe, Finset.Nat.card_antidiagonal, Nat.succ_mul d j, pow_add, mul_comm (j+1)]
+  exact Nat.mul_le_mul_left _ Nat.lt_two_pow_self
+
+private theorem bin_subset (K : Type) [Field K] {n d : ℕ}
+    (V : Fin n → X → Y → ℕ) (h : ∀ i, BinCost K d (V i))
+    (B : ℕ) (S : Finset (Fin n)) (hn : #S ≤ 2^B) :
+    BinCost K (d+B) (fun x y => ∑ i ∈ S, V i x y) := by
+  induction B generalizing S with
+  | zero =>
+    rw [pow_zero] at hn
+    by_cases he : #S = 0
+    · rw [card_eq_zero.mp he]
+      simpa using bin_const (X:=X) (Y:=Y) K d 0
+    · obtain ⟨i,rfl⟩ := card_eq_one.mp (show #S = 1 by omega)
+      simpa using h i
+  | succ B ih =>
+    rw [pow_succ] at hn
+    obtain ⟨T,hT,hcard⟩ := exists_subset_card_eq (min_le_right (2^B) #S)
+    have ha : #(S \ T) ≤ 2^B := by rw [card_sdiff_of_subset hT, hcard]; omega
+    have hb : #T ≤ 2^B := hcard.trans_le (min_le_left _ _)
+    have hh := bin_add K (ih _ ha) (ih _ hb)
+    simp only [sum_sdiff hT] at hh
+    exact hh
+
+theorem bin_group (K : Type) [Field K] {n B d : ℕ}
+    (V : Fin n → X → Y → ℕ) (hn : n ≤ 2^B) (h : ∀ i, BinCost K d (V i)) :
+    BinCost K (d+B) (fun x y => ∑ i, V i x y) :=
+  bin_subset K V h B univ (by simpa using hn)
+
+theorem bin_split (K : Type) [Field K] (p : ℕ) [Fact p.Prime] [CharP K p]
+    {d : ℕ} {V : X → Y → ℕ} (h : BinCost K d V) :
+    BinCost K d (fun x y => V x y % p) ∧ BinCost K (p*d) (fun x y => V x y / p) := by
+  have hp := (Fact.out : p.Prime).pos
+  constructor
+  · intro j
+    by_cases hj : j < p
+    · have he (x : X) (y : Y) : ((V x y).choose j : K) = ((V x y % p).choose j : K) := by
+        apply (CharP.natCast_eq_natCast K p).mpr
+        have hh := Choose.choose_modEq_choose_mod_mul_choose_div_nat (n:=V x y) (k:=j) (p:=p)
+        simpa [Nat.mod_eq_of_lt hj, Nat.div_eq_of_lt hj] using hh
+      simp only [← he]
+      exact h j
+    · have he (x : X) (y : Y) : (V x y % p).choose j = 0 :=
+        Nat.choose_eq_zero_of_lt ((Nat.mod_lt _ hp).trans_le (le_of_not_gt hj))
+      simp only [he,Nat.cast_zero]
+      change (0 : Matrix X Y K).rank ≤ _
+      rw [Matrix.rank_zero]
+      exact Nat.zero_le _
+  · intro j
+    have he (x : X) (y : Y) : ((V x y).choose (p*j) : K) = ((V x y / p).choose j : K) := by
+      apply (CharP.natCast_eq_natCast K p).mpr
+      have hh := Choose.choose_modEq_choose_mod_mul_choose_div_nat (n:=V x y) (k:=p*j) (p:=p)
+      simpa [Nat.mul_div_cancel_left _ hp] using hh
+    simp only [← he]
+    rw [mul_comm p d, mul_assoc]
+    exact h (p*j)
+
+/-- Group consecutive inputs in batches of at most 2^B, allowing empty
+batches. In each batch split off one base-p digit. -/
+theorem carry_group (K : Type) [Field K] (p : ℕ) [Fact p.Prime] [CharP K p]
+    {n n' B d : ℕ} (V : Fin n → X → Y → ℕ) (hn : n ≤ n' * 2^B)
+    (h : ∀ i, BinCost K d (V i)) :
+    ∃ A U : Fin n' → X → Y → ℕ, (∀ i, BinCost K (d+B) (A i)) ∧
+      (∀ i, BinCost K (p*(d+B)) (U i)) ∧ (∀ i x y, A i x y < p) ∧
+      ∀ x y, (∑ i, V i x y) = (∑ i, A i x y) + p*(∑ i, U i x y) := by
+  have hB : 0 < 2^B := by positivity
+  let group (i : Fin n) : Fin n' :=
+    ⟨i.val / 2^B,(Nat.div_lt_iff_lt_mul hB).mpr (i.isLt.trans_le hn)⟩
+  let batch (j : Fin n') := univ.filter (fun i : Fin n => group i = j)
+  have hcard (j : Fin n') : #(batch j) ≤ 2^B := by
+    let rem (i : ↥(batch j)) : Fin (2^B) :=
+      ⟨i.val.val % 2^B, Nat.mod_lt _ hB⟩
+    have hinj : Function.Injective rem := by
+      intro a b hab
+      have h₁ := (mem_filter.mp a.property).2
+      have h₂ := (mem_filter.mp b.property).2
+      have hd : a.val.val / 2^B = b.val.val / 2^B :=
+        congrArg Fin.val (h₁.trans h₂.symm)
+      have hr : a.val.val % 2^B = b.val.val % 2^B := congrArg Fin.val hab
+      apply Subtype.ext
+      apply Fin.ext
+      calc
+        _ = _ := (Nat.mod_add_div a.val.val (2^B)).symm
+        _ = _ := by rw [hd,hr,Nat.mod_add_div]
+    simpa only [Fintype.card_coe,Fintype.card_fin] using Fintype.card_le_of_injective rem hinj
+  let W (j : Fin n') (x : X) (y : Y) := ∑ i ∈ batch j, V i x y
+  have hs (j : Fin n') : BinCost K (d+B) (W j) := bin_subset K V h B _ (hcard j)
+  refine ⟨fun j x y => W j x y % p, fun j x y => W j x y / p,
+    fun j => (bin_split K p (hs j)).1, fun j => (bin_split K p (hs j)).2,
+    fun _ _ _ => Nat.mod_lt _ (Fact.out : p.Prime).pos, ?_⟩
+  intro x y
+  rw [mul_sum,← sum_add_distrib]
+  simp only [Nat.mod_add_div]
+  exact (sum_fiberwise univ group (fun i => V i x y)).symm
+
+/-- Shift the requested residue into the last residue class and extract
+its indicator with a single binomial coefficient. -/
+theorem residue_rank (K : Type) [Field K] (p : ℕ) [Fact p.Prime] [CharP K p]
+    {d q : ℕ} {V : X → Y → ℕ} (hq : ∃ a, q = p^a) (h : BinCost K d V) (r : ℕ) :
+    (Matrix.of fun x y => if V x y % q = r then (1:K) else 0).rank ≤ 2^((d+1)*q) := by
+  obtain ⟨a,rfl⟩ := hq
+  have hp := (Fact.out : p.Prime).pos
+  have hq : 0 < p^a := pow_pos hp _
+  by_cases hr : r < p^a
+  · let c := p^a-1-r%p^a
+    have he (x : X) (y : Y) :
+        (if V x y % p^a = r then (1:K) else 0) = ((V x y + c).choose (p^a-1) : K) := by
+      have htr := TailMod.truncate p a (V x y + c) (p^a-1) (by omega)
+      rw [(CharP.natCast_eq_natCast K p).mpr htr]
+      have hs : (V x y + c) % p^a = p^a-1 ↔ V x y % p^a = r := by
+        unfold c
+        exact (TailMod.shifted_residue hq (V x y) r).trans (by rw [Nat.mod_eq_of_lt hr])
+      split
+      · rename_i hh
+        rw [hs.mpr hh,Nat.choose_self,Nat.cast_one]
+      · rename_i hh
+        have hne := mt hs.mp hh
+        have hlt := Nat.mod_lt (V x y + c) hq
+        rw [Nat.choose_eq_zero_of_lt (by omega), Nat.cast_zero]
+    simp only [he]
+    exact (bin_add K h (bin_const K d c) (p^a-1)).trans
+      (Nat.pow_le_pow_right (by decide) (Nat.mul_le_mul_left _ (Nat.sub_le _ _)))
+  · have he (x : X) (y : Y) : V x y % p^a ≠ r :=
+      ne_of_lt ((Nat.mod_lt _ hq).trans_le (le_of_not_gt hr))
+    simp only [he,ite_false]
+    change (0 : Matrix X Y K).rank ≤ _
+    rw [Matrix.rank_zero]
+    exact Nat.zero_le _
+
+end Addition
+end PHCC
+
+end PartCarryRank
+
+
+/-! ## FiniteTail -/
+section PartFiniteTail
+
+/-!
+# A finite concentration bound for independent nonnegative digits
+
+The uniform sample space consists of all functions from Fin M to Ω.
+The inequality a² ≤ P a keeps the mean in the exponent, which matters
+when only a small fraction of positions have a nonzero digit.
+-/
+
+namespace PHCC
+open Finset Real
+
+variable {Ω : Type} [Fintype Ω] [Nonempty Ω] {M P k : ℕ} {μ t : ℝ}
+
+namespace FiniteTail
+
+/-- The one-sample exponential estimate works for either sign of u. -/
+private theorem digit (a : Ω → ℕ) (ha : ∀ i, a i ≤ P)
+    (hμ : μ = (∑ i, (a i : ℝ)) / Fintype.card Ω) {u : ℝ} (hu : |u| * P ≤ 1) :
+    (∑ i, exp (u * a i)) ≤ (Fintype.card Ω : ℝ) * exp ((u + u^2 * P) * μ) := by
+  have hcard : (Fintype.card Ω : ℝ) ≠ 0 := by positivity
+  have hsum := (eq_div_iff hcard).mp hμ
+  calc
+    _ ≤ ∑ i, ((u + u^2 * P) * a i + 1) := by
+      refine sum_le_sum fun i _ => ?_
+      have hi : (a i : ℝ) ≤ P := by exact_mod_cast ha i
+      have hsmall : |u * a i| ≤ 1 := by
+        rw [abs_mul, abs_of_nonneg (by positivity : (0:ℝ) ≤ a i)]
+        exact (mul_le_mul_of_nonneg_left hi (abs_nonneg _)).trans hu
+      have he := (abs_le.mp (abs_exp_sub_one_sub_id_le hsmall)).2
+      have hv := mul_le_mul_of_nonneg_left hi (by positivity : 0 ≤ u^2 * a i)
+      linarith
+    _ = (Fintype.card Ω : ℝ) * ((u + u^2 * P) * μ + 1) := by
+      rw [sum_add_distrib, ← mul_sum, ← hsum, sum_const, card_univ, nsmul_eq_mul]
+      ring
+    _ ≤ _ := mul_le_mul_of_nonneg_left (add_one_le_exp _) (Nat.cast_nonneg _)
+
+/-- The product of the one-sample sums is the sum over all sample sequences. -/
+private theorem mgf (a : Ω → ℕ) (ha : ∀ i, a i ≤ P)
+    (hμ : μ = (∑ i, (a i : ℝ)) / Fintype.card Ω) {u : ℝ} (hu : |u| * P ≤ 1) :
+    (∑ w : Fin M → Ω, exp (u * ((∑ j, (a (w j) : ℝ)) - M * μ))) ≤
+      Fintype.card (Fin M → Ω) * exp (M * μ * P * u^2) := by
+  calc
+    _ = ∑ w : Fin M → Ω, (∏ j, exp (u * a (w j))) / exp (u * (M * μ)) := by
+      refine sum_congr rfl fun w _ => ?_
+      rw [mul_sub, exp_sub, mul_sum, exp_sum]
+    _ = (∑ i, exp (u * a i))^M / exp (u * (M * μ)) := by
+      rw [← sum_div, ← Fintype.prod_sum (fun (_ : Fin M) (i : Ω) => exp (u * a i)),
+        prod_const, card_univ, Fintype.card_fin]
+    _ ≤ ((Fintype.card Ω : ℝ) * exp ((u + u^2 * P) * μ))^M / exp (u * (M * μ)) :=
+      div_le_div_of_nonneg_right
+        (pow_le_pow_left₀ (sum_nonneg fun _ _ => exp_nonneg _) (digit a ha hμ hu) M)
+        (exp_nonneg _)
+    _ = _ := by
+      rw [mul_pow, ← exp_natCast_mul, mul_div_assoc, ← exp_sub, Fintype.card_fun,
+        Fintype.card_fin, Nat.cast_pow]
+      congr 2
+      ring
+
+/-- A two-sided indicator is bounded using the positive and negative
+exponential moments together. -/
+private theorem both (z t : ℝ) {u : ℝ} (hu : 0 ≤ u) :
+    (if t ≤ |z| then (1:ℝ) else 0) * exp (u*t) ≤ exp (u*z) + exp (-u*z) := by
+  split
+  · rename_i h
+    rw [one_mul]
+    rcases le_abs.mp h with h | h
+    · exact (exp_le_exp.mpr (mul_le_mul_of_nonneg_left h hu)).trans
+        (le_add_of_nonneg_right (exp_nonneg _))
+    · rw [neg_mul, ← mul_neg]
+      exact (exp_le_exp.mpr (mul_le_mul_of_nonneg_left h hu)).trans
+        (le_add_of_nonneg_left (exp_nonneg _))
+  · rw [zero_mul]
+    exact add_nonneg (exp_nonneg _) (exp_nonneg _)
+
+/-- A finite exponential-moment bound at any admissible positive parameter. -/
+private theorem chernoff (a : Ω → ℕ) (ha : ∀ i, a i ≤ P)
+    (hμ : μ = (∑ i, (a i : ℝ)) / Fintype.card Ω) (t : ℝ)
+    {u : ℝ} (hu : 0 ≤ u) (hub : u * P ≤ 1) :
+    (∑ w : Fin M → Ω,
+      if t ≤ |(∑ j, (a (w j) : ℝ)) - M * μ| then (1:ℝ) else 0) /
+      Fintype.card (Fin M → Ω) ≤ 2 * exp (M * μ * P * u^2 - u*t) := by
+  let z (w : Fin M → Ω) := (∑ j, (a (w j) : ℝ)) - M * μ
+  let N := (Fintype.card (Fin M → Ω) : ℝ)
+  have hN : 0 < N := by unfold N; positivity
+  have plus := mgf (M := M) a ha hμ (u := u) (by rwa [abs_of_nonneg hu])
+  have minus := mgf (M := M) a ha hμ (u := -u) (by rwa [abs_neg, abs_of_nonneg hu])
+  rw [neg_sq] at minus
+  have hs := sum_le_sum (s := univ) fun w _ => both (z w) t hu
+  rw [← sum_mul, sum_add_distrib] at hs
+  rw [div_le_iff₀ hN]
+  apply le_of_mul_le_mul_right _ (exp_pos (u*t))
+  refine (hs.trans (add_le_add plus minus)).trans_eq ?_
+  rw [exp_sub]
+  field_simp
+  ring
+
+end FiniteTail
+
+/-- Two-sided concentration for independent uniform draws, with replacement.
+The effective variance scale is bounded by P times the expected total. -/
+theorem finite_tail (a : Ω → ℕ) (ha : ∀ i, a i ≤ P) (hp : 0 < P) (hm : 0 < M)
+    (hμ : μ = (∑ i, (a i : ℝ)) / Fintype.card Ω) (ht : 0 < t) :
+    ((∑ w : Fin M → Ω,
+      if t ≤ |(∑ j, (a (w j) : ℝ)) - M * μ| then 1 else 0 : ℕ) : ℝ) /
+      Fintype.card (Fin M → Ω) ≤ 2 * exp (-(t^2 / (4 * P * (M * μ + t)))) := by
+  have hμ0 : 0 ≤ μ := by rw [hμ]; positivity
+  have hmμ : 0 ≤ M * μ := mul_nonneg (Nat.cast_nonneg _) hμ0
+  have hpos : 0 < M * μ + t := add_pos_of_nonneg_of_pos hmμ ht
+  let u := t / (2 * P * (M * μ + t))
+  have hu : 0 < u := by unfold u; positivity
+  have hub : u * P ≤ 1 := by
+    unfold u
+    rw [div_mul_eq_mul_div, div_le_iff₀ (by positivity)]
+    have h := mul_le_mul_of_nonneg_right
+      (show t ≤ 2 * (M * μ + t) by linarith) (Nat.cast_nonneg P : (0:ℝ) ≤ P)
+    linarith
+  simp only [Nat.cast_sum, Nat.cast_ite, Nat.cast_one, Nat.cast_zero]
+  refine (FiniteTail.chernoff a ha hμ t hu.le hub).trans ?_
+  apply mul_le_mul_of_nonneg_left _ (by norm_num : (0:ℝ) ≤ 2)
+  apply exp_le_exp.mpr
+  calc
+    _ ≤ (M * μ + t) * P * u^2 - u*t := by
+      exact sub_le_sub (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right
+        (le_add_of_nonneg_right ht.le) (Nat.cast_nonneg _)) (sq_nonneg u)) le_rfl
+    _ = _ := by unfold u; field_simp; ring
+
+/-- A convenient integer error budget. The number of bad samples times 2^k
+does not exceed the size of the complete finite sample space. -/
+theorem finite_tail_binary (a : Ω → ℕ) (ha : ∀ i, a i ≤ P) (hp : 0 < P) (hm : 0 < M)
+    (hμ : μ = (∑ i, (a i : ℝ)) / Fintype.card Ω) (ht : 0 < t)
+    (hk : 4 * (P:ℝ) * (M * μ + t) * ((k:ℝ)+1) ≤ t^2) :
+    2^k * (∑ w : Fin M → Ω,
+      if t ≤ |(∑ j, (a (w j) : ℝ)) - M * μ| then 1 else 0) ≤
+        Fintype.card (Fin M → Ω) := by
+  have hμ0 : 0 ≤ μ := by rw [hμ]; positivity
+  have hpow : (2:ℝ)^(k+1) ≤ exp (t^2 / (4 * P * (M * μ + t))) := by
+    have h2 : (2:ℝ) ≤ exp 1 := by linarith [add_one_le_exp 1]
+    refine (pow_le_pow_left₀ (by norm_num) h2 (k+1)).trans ?_
+    rw [← exp_natCast_mul, exp_le_exp, mul_one, Nat.cast_add, Nat.cast_one,
+      le_div_iff₀ (by positivity), mul_comm]
+    exact hk
+  have hexp : 2 * exp (-(t^2 / (4 * P * (M * μ + t)))) ≤ 1 / (2:ℝ)^k := by
+    rw [exp_neg, ← div_eq_mul_inv, div_le_div_iff₀ (exp_pos _) (by positivity),
+      one_mul, ← pow_succ']
+    exact hpow
+  have h := (finite_tail a ha hp hm hμ ht).trans hexp
+  rw [div_le_div_iff₀ (by positivity) (by positivity), one_mul, mul_comm] at h
+  exact_mod_cast h
+
+end PHCC
+
+end PartFiniteTail
+
+
+/-! ## RankSample -/
+section PartRankSample
+
+/-!
+# Concentration for the rank argument
+
+The sampling lemma chooses one list of coordinates for an entire matrix
+by averaging over lists drawn with replacement. The overlap estimate counts
+pairs of Boolean words by identifying them with words in a four-letter alphabet.
+-/
+
+namespace PHCC
+open Finset
+
+namespace RankSample
+
+private theorem cast_dist (a b : ℕ) : (Nat.dist a b : ℝ) = |(a:ℝ) - b| := by
+  rcases le_total a b with h | h
+  · rw [Nat.dist_eq_sub_of_le h, Nat.cast_sub h, abs_sub_comm, abs_of_nonneg]
+    exact sub_nonneg.mpr (by exact_mod_cast h)
+  · rw [Nat.dist_comm, Nat.dist_eq_sub_of_le h, Nat.cast_sub h, abs_of_nonneg]
+    exact sub_nonneg.mpr (by exact_mod_cast h)
+
+private theorem scaled_dist {n : ℕ} (hn : 0 < n) (M A B : ℕ) :
+    (Nat.dist (n*A) (M*B) : ℝ) =
+      (n:ℝ) * |(A:ℝ) - (M:ℝ) * ((B:ℝ)/n)| := by
+  have hn' : (0:ℝ) < n := by exact_mod_cast hn
+  have he : (n:ℝ)*A - M*B = n * ((A:ℝ) - (M:ℝ)*((B:ℝ)/n)) := by
+    field_simp
+  rw [cast_dist, Nat.cast_mul, Nat.cast_mul, he, abs_mul, abs_of_nonneg hn'.le]
+
+/-- A crude upper bound suffices for the variance in the sampling step. -/
+private theorem sample_budget {p M n k R : ℕ} {μ : ℝ} (hμ : μ ≤ p)
+    (hmn : M ≤ n) (hk : 1 ≤ k) (hR : 0 < R) (hR' : n*k < (R+1)*(R+1))
+    (hsmall : 16*R ≤ M) :
+    4 * (p:ℝ) * (M * μ + ((16*p*R:ℕ):ℝ)) * (((k+2:ℕ):ℝ)+1) ≤
+      ((16*p*R:ℕ):ℝ)^2 := by
+  have hnk : n*k ≤ (2*R)*(2*R) :=
+    hR'.le.trans (Nat.mul_le_mul (by omega) (by omega))
+  have hM : M*(k+2+1) ≤ 16*(R*R) := by
+    calc
+      _ ≤ n*(4*k) := Nat.mul_le_mul hmn (by omega)
+      _ = 4*(n*k) := by ring
+      _ ≤ 4*((2*R)*(2*R)) := Nat.mul_le_mul_left _ hnk
+      _ = _ := by ring
+  have hnat : 4*p*(M*p+M*p)*(k+2+1) ≤ (16*p*R)^2 := by
+    calc
+      _ = 8*p^2*(M*(k+2+1)) := by ring
+      _ ≤ 8*p^2*(16*(R*R)) := Nat.mul_le_mul_left _ hM
+      _ ≤ _ := by ring_nf; omega
+  have hT : 16*p*R ≤ M*p := by
+    rw [show 16*p*R = 16*R*p by ring]
+    exact Nat.mul_le_mul_right _ hsmall
+  have hcap : (M:ℝ) * μ + ((16*p*R:ℕ):ℝ) ≤ (M:ℝ)*p + M*p :=
+    add_le_add (mul_le_mul_of_nonneg_left hμ (Nat.cast_nonneg _)) (by exact_mod_cast hT)
+  refine (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hcap (by positivity))
+    (by positivity)).trans ?_
+  exact_mod_cast hnat
+
+private theorem sample_point {n p M q k : ℕ} (a : Fin n → ℕ) (ha : ∀ i, a i < p)
+    (hm : 0 < M) (hmn : M ≤ n) (hmn' : n ≤ 512*M) (hk : 1 ≤ k)
+    (hq : 2^14*p*Nat.sqrt (n*k) ≤ q) :
+    2^(k+2) * (∑ σ : Fin M → Fin n,
+      if 2 * Nat.dist (n * ∑ i, a (σ i)) (M * ∑ i, a i) < M*q then 0 else 1) ≤
+      Fintype.card (Fin M → Fin n) := by
+  have hn : 0 < n := hm.trans_le hmn
+  let _ : Nonempty (Fin n) := ⟨⟨0, hn⟩⟩
+  have hp : 0 < p := lt_of_le_of_lt (Nat.zero_le _) (ha ⟨0, hn⟩)
+  let R := Nat.sqrt (n*k)
+  let T := 16*p*R
+  have hR : 0 < R := Nat.le_sqrt.mpr (show 1*1 ≤ n*k by exact Nat.mul_pos hn hk)
+  have hcap : 2*(n*T) ≤ M*q := by
+    calc
+      _ ≤ 2*((512*M)*T) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ hmn')
+      _ = M*(2^14*p*R) := by unfold T; ring
+      _ ≤ M*q := Nat.mul_le_mul_left _ hq
+  have hall : (∑ i, a i) ≤ n*p := by
+    refine (sum_le_sum (s := univ) fun i _ => (ha i).le).trans ?_
+    simp
+  by_cases hsmall : 16*R ≤ M
+  · let μ := (∑ i, (a i:ℝ)) / Fintype.card (Fin n)
+    have hμ : μ ≤ p := by
+      unfold μ
+      rw [Fintype.card_fin, div_le_iff₀ (by positivity), mul_comm]
+      exact_mod_cast hall
+    have hT : (0:ℝ) < T := by unfold T; positivity
+    have htail := finite_tail_binary a (fun i => (ha i).le) hp hm (μ := μ) rfl hT
+      (sample_budget hμ hmn hk hR (Nat.lt_succ_sqrt _) hsmall)
+    refine le_trans (Nat.mul_le_mul_left _ (sum_le_sum ?_)) htail
+    intro σ _
+    split
+    · exact Nat.zero_le _
+    · rename_i hbad
+      have hd : n*T ≤ Nat.dist (n * ∑ i, a (σ i)) (M * ∑ i, a i) := by omega
+      have he := Nat.cast_le (α := ℝ) |>.mpr hd
+      rw [Nat.cast_mul, scaled_dist hn, Nat.cast_sum, Nat.cast_sum] at he
+      have htail' := le_of_mul_le_mul_left he (by positivity : (0:ℝ) < n)
+      unfold μ
+      rw [Fintype.card_fin, ite_eq_left htail']
+  · have hT : n*(M*p) < n*T := by
+      apply Nat.mul_lt_mul_of_pos_left _ hn
+      unfold T
+      rw [show 16*p*R = 16*R*p by ring]
+      exact Nat.mul_lt_mul_of_pos_right (by omega) hp
+    have he (σ : Fin M → Fin n) :
+        2 * Nat.dist (n * ∑ i, a (σ i)) (M * ∑ i, a i) < M*q := by
+      have hs : (∑ i, a (σ i)) ≤ M*p := by
+        refine (sum_le_sum (s := univ) fun i _ => (ha (σ i)).le).trans ?_
+        simp
+      have hx := Nat.mul_le_mul_left n hs
+      have hy := Nat.mul_le_mul_left M hall
+      rw [show M*(n*p) = n*(M*p) by ring] at hy
+      unfold Nat.dist
+      omega
+    simp [he]
+
+end RankSample
+
+/-- One sample list works on all but a small fraction of matrix entries.
+The list is chosen once, independently of the row and column. -/
+theorem rank_sample {X Y : Type} [Fintype X] [Fintype Y] {n p M q k : ℕ}
+    (V : Fin n → X → Y → ℕ) (hv : ∀ i x y, V i x y < p)
+    (hm : 0 < M) (hmn : M ≤ n) (hmn' : n ≤ 512*M) (hk : 1 ≤ k)
+    (hq : 2^14*p*Nat.sqrt (n*k) ≤ q) :
+    ∃ σ : Fin M → Fin n, 2^(k+2) * (∑ z : X × Y,
+      if 2 * Nat.dist (n * ∑ i, V (σ i) z.1 z.2) (M * ∑ i, V i z.1 z.2) < M*q
+        then 0 else 1) ≤ Fintype.card (X × Y) := by
+  let _ : Nonempty (Fin n) := ⟨⟨0, hm.trans_le hmn⟩⟩
+  let bad (σ : Fin M → Fin n) (z : X × Y) :=
+    if 2 * Nat.dist (n * ∑ i, V (σ i) z.1 z.2) (M * ∑ i, V i z.1 z.2) < M*q
+      then 0 else 1
+  have h (z : X × Y) :
+      2^(k+2) * (∑ σ, bad σ z) ≤ Fintype.card (Fin M → Fin n) :=
+    RankSample.sample_point (fun i => V i z.1 z.2) (fun i => hv i z.1 z.2)
+      hm hmn hmn' hk hq
+  have hsum : (∑ σ, 2^(k+2) * ∑ z, bad σ z) ≤
+      ∑ _σ : Fin M → Fin n, Fintype.card (X × Y) := by
+    rw [← mul_sum, sum_comm, mul_sum]
+    refine (sum_le_sum (s := univ) fun z _ => h z).trans_eq ?_
+    simp [mul_comm]
+  obtain ⟨σ, _, hσ⟩ := exists_le_of_sum_le univ_nonempty hsum
+  exact ⟨σ, hσ⟩
+
+/-- A uniform pair of words has overlap concentrated around m/4.
+Scaling by four makes the event an integer comparison without rounding. -/
+theorem overlap_tail {m k L : ℕ} (hm : 4*L ≤ m) (hk : 64*m*(k+1) ≤ L^2)
+    (hL : 1 ≤ L) :
+    2^k * (∑ z : Bits m × Bits m,
+      if Nat.dist (4*bitOverlap z.1 z.2) m ≤ 4*L then 0 else 1) ≤
+      Fintype.card (Bits m × Bits m) := by
+  let a (z : Bool × Bool) := 4 * (z.1 && z.2).toNat
+  have ha : ∀ z, a z ≤ 4 := by
+    rintro ⟨x,y⟩
+    cases x <;> cases y <;> decide
+  have hμ : (1:ℝ) = (∑ z, (a z : ℝ)) / Fintype.card (Bool × Bool) := by
+    norm_num [Fintype.sum_prod_type, Fintype.sum_bool, a]
+  have hnat : 4*4*(m*1+4*L)*(k+1) ≤ (4*L)^2 := by
+    calc
+      _ ≤ 4*4*(m+m)*(k+1) :=
+        Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (by omega))
+      _ ≤ 64*m*(k+1) := Nat.mul_le_mul_right _ (by omega)
+      _ ≤ L^2 := hk
+      _ ≤ _ := Nat.pow_le_pow_left (by omega) 2
+  have htail := finite_tail_binary (k := k) a ha (by decide) (by omega : 0 < m) hμ
+    (by positivity : (0:ℝ) < ((4*L:ℕ):ℝ)) (by exact_mod_cast hnat)
+  let e : (Fin m → Bool × Bool) ≃ Bits m × Bits m :=
+    Equiv.arrowProdEquivProdArrow (Fin m) (fun _ => Bool) (fun _ => Bool)
+  rw [← Equiv.sum_comp e, ← Fintype.card_congr e]
+  refine le_trans (Nat.mul_le_mul_left _ (sum_le_sum ?_)) htail
+  intro w _
+  split
+  · exact Nat.zero_le _
+  · rename_i hbad
+    have hd : 4*L ≤ Nat.dist (4*bitOverlap (e w).1 (e w).2) m := by omega
+    have he := Nat.cast_le (α := ℝ) |>.mpr hd
+    have hsum : (∑ j, (a (w j) : ℝ)) = ((4*bitOverlap (e w).1 (e w).2:ℕ):ℝ) := by
+      rw [← Nat.cast_sum, bitOverlap, mul_sum]
+      rfl
+    rw [RankSample.cast_dist] at he
+    rw [hsum, mul_one, ite_eq_left he]
+
+end PHCC
+
+end PartRankSample
+
+
+/-! ## JointCount -/
+section PartJointCount
+
+/-! Exact and modular counting in the low-rank model. The modular
+recursion splits off the low base-p digits of sums over disjoint blocks.
+The exact recursion combines an estimate from a subsample with a residue.
+Both calls into smaller blocks are at strictly smaller input length. -/
+namespace PHCC
+namespace Count
+open scoped Classical
+variable {X Y : Type} [Fintype X] [Fintype Y]
+variable {K : Type} [Field K] {p : ℕ} [Fact p.Prime] [CharP K p]
+variable {n d k B q : ℕ}
+
+lemma flat (K : Type) [Field K] (X Y : Type) [Fintype X] [Fintype Y] (d k : ℕ) :
+    Joint K d k (fun (_ : X) (_ : Y) => 0) := by
+  refine ⟨Unit,inferInstance,1, fun _ => Matrix.of fun _ _ => 1,fun _ => 0,fun _ => True,
+    by simp; exact Nat.one_le_two_pow, fun _ => rk_ones, by simp, ?_⟩
+  intro z _ f
+  simp
+
+lemma direct (p : ℕ) [Fact p.Prime] [CharP K p] (V : Fin n → X → Y → ℕ)
+    (hn : n ≤ 2^B) (h : ∀ i, BinCost K d (V i)) (a k : ℕ) :
+    Joint K (M B d n k (p^a)) k (fun x y => (∑ i, V i x y) % p^a) := by
+  let q := p^a
+  have hq : 0 < q := pow_pos (Fact.out : p.Prime).pos _
+  let W := fun x y => ∑ i, V i x y
+  refine ⟨Fin q,inferInstance,2^((d+B+1)*q),fun r =>
+    Matrix.of fun x y => if W x y % q = r.val then 1 else 0,
+    Fin.val,fun _ => True, ?_,?_,by simp,?_⟩
+  · rw [Fintype.card_fin]
+    apply (Nat.mul_le_mul_right _ (show q ≤ 2^q from Nat.lt_two_pow_self.le)).trans
+    rw [←pow_add]
+    apply Nat.pow_le_pow_right (by decide)
+    change q + (d+B+1)*q ≤ width B d*q + _
+    unfold width
+    nlinarith [Nat.zero_le ((d+1)*Nat.sqrt (n*k)/4096)]
+  · exact fun r => residue_rank K p ⟨a,rfl⟩ (bin_group K V hn h) r.val
+  · intro z _ f
+    let b : Fin q := ⟨W z.1 z.2 % q, Nat.mod_lt _ hq⟩
+    rw [Finset.sum_eq_single b]
+    · simp [b,W,q]
+    · intro i _ hi
+      have he : W z.1 z.2 % q ≠ i.val := fun he => hi (Fin.ext he.symm)
+      simp [he]
+    · simp
+
+private lemma close_unique {t M q a b : ℕ} (_hm : 0 < M) (ha : 2*Nat.dist t (M*a) < M*q)
+    (hb : 2*Nat.dist t (M*b) < M*q) (he : a % q = b % q) : a = b := by
+  have hx := Nat.dist.triangle_inequality (M*a) t (M*b)
+  rw [Nat.dist_comm (M*a) t, Nat.dist_mul_left] at hx
+  have hd : Nat.dist a b < q := Nat.lt_of_mul_lt_mul_left (by omega : M*Nat.dist a b < M*q)
+  rcases le_total a b with h|h
+  · have hq := Nat.ModEq.dvd' (show Nat.ModEq q a b from he)
+    rw [Nat.dist_eq_sub_of_le h] at hd
+    by_contra hn
+    exact (Nat.le_of_dvd (by omega) hq).not_gt hd
+  · have hq := Nat.ModEq.dvd' (show Nat.ModEq q b a from he.symm)
+    rw [Nat.dist_eq_sub_of_le_right h] at hd
+    by_contra hn
+    exact (Nat.le_of_dvd (by omega) hq).not_gt hd
+
+private noncomputable def decode (n m q r w : ℕ) : ℕ :=
+  if h : ∃ j, j % q = r ∧ 2*Nat.dist (n*w) (m*j) < m*q then h.choose else 0
+
+private lemma decode_ok {j w n m q : ℕ} (hm : 0 < m)
+    (ht : 2*Nat.dist (n*w) (m*j) < m*q) : decode n m q (j % q) w = j := by
+  have h : ∃ b, b % q = j % q ∧ 2*Nat.dist (n*w) (m*b) < m*q := ⟨j,rfl,ht⟩
+  rw [decode, dite_eq_left h]
+  exact close_unique hm h.choose_spec.2 ht h.choose_spec.1
+
+private lemma recombine (p a v w : ℕ) :
+    (v + p * (w % p^a)) % p^(a+1) = (v + p*w) % p^(a+1) := by
+  rw [pow_succ']
+  exact ((Nat.mod_modEq w (p^a)).mul_left' p).add_left v
+
+def Modular (K : Type) [Field K] (p B n : ℕ) (X Y : Type) [Fintype X] [Fintype Y] : Prop :=
+  ∀ (d k : ℕ) (V : Fin n → X → Y → ℕ), 1 ≤ k → (∀ i, BinCost K d (V i)) →
+    ∀ a, Joint K (M B d n k (p^a)) k (fun x y => (∑ i, V i x y) % p^a)
+
+def Exact (K : Type) [Field K] (p B n : ℕ) (X Y : Type) [Fintype X] [Fintype Y] : Prop :=
+  ∀ (d k : ℕ) (V : Fin n → X → Y → ℕ), 1 ≤ k → (∀ i, BinCost K d (V i)) →
+    (∀ i x y, V i x y < p) → Joint K (E p B d n k) k (fun x y => ∑ i, V i x y)
+
+theorem counting (K : Type) [Field K] (p : ℕ) [Fact p.Prime] [CharP K p]
+    (X Y : Type) [Fintype X] [Fintype Y] (hb : 8 ≤ B) (hB : 4 * gap p B ^ 2 ≤ 2^B)
+    (n : ℕ) : Modular K p B n X Y ∧ Exact K p B n X Y := by
+  have hp := (Fact.out : p.Prime).two_le
+  induction n using Nat.strong_induction_on with
+  | ind n ih =>
+    have hmod : Modular K p B n X Y := by
+      intro d k V hk hc a
+      by_cases hn : n ≤ 2^B
+      · exact direct p V hn hc a k
+      cases a with
+      | zero =>
+        simp only [pow_zero, Nat.mod_one]
+        exact flat K X Y _ _
+      | succ a =>
+        obtain ⟨hsmall, hfit, _⟩ := smaller_group hb (lt_of_not_ge hn)
+        obtain ⟨A,U,hA,hU,hlt,he⟩ := carry_group K p V hfit hc
+        obtain ⟨h₁,h₂⟩ := ih _ hsmall
+        have h := (h₂ _ (k+1) A (by omega) hA hlt).map₂
+          (h₁ _ (k+1) U (by omega) hU a) (fun v w => (v+p*w)%p^(a+1))
+        have eq : (fun x y => ((∑ i, A i x y)+p*((∑ i, U i x y)%p^a))%p^(a+1)) =
+            fun x y => (∑ i, V i x y)%p^(a+1) := by
+          funext x y
+          rw [recombine,he]
+        rw [eq] at h
+        exact h.weaken (grouped hp hk (lt_of_not_ge hn) hb hB d a) le_rfl
+    refine ⟨hmod, ?_⟩
+    intro d k V hk hc hv
+    by_cases hn : n = 0
+    · subst n
+      simp only [Finset.univ_eq_empty,Finset.sum_empty]
+      exact flat K X Y _ _
+    by_cases hs : n < 256
+    · obtain ⟨a,ha,ha'⟩ := prime_cover p (n*p) Fact.out
+      have he : (fun x y => (∑ i, V i x y)%p^a) = (fun x y => ∑ i, V i x y) := by
+        funext x y
+        apply Nat.mod_eq_of_lt
+        have hh : (∑ i, V i x y) ≤ n*p := by
+          simpa using Finset.sum_le_sum (s:=Finset.univ) (fun i _ => (hv i x y).le)
+        omega
+      have h := hmod d k V hk hc a
+      rw [he] at h
+      exact h.weaken (small hp hs (by omega) hk ha' B d) le_rfl
+    obtain ⟨a,ha,ha'⟩ := prime_cover p (2^14*p*Nat.sqrt (n*k)) Fact.out
+    have hm : 0 < n/256 := by omega
+    obtain ⟨σ,hσ⟩ := rank_sample V hv hm (by omega) (by omega) hk (Nat.le_of_succ_le ha)
+    have h := (hmod d (k+2) V (by omega) hc a).map₂
+      ((ih (n/256) (by omega)).2 d (k+2) (fun i => V (σ i)) (by omega)
+        (fun i => hc _) (fun i => hv _)) (decode n (n/256) (p^a))
+    apply Joint.weaken (d := M B d n (k+2) (p^a) + E p B d (n/256) (k+2)) (k := k) _
+      (sampled hp hk ha' (by omega) B d) le_rfl
+    exact h.correct (P := fun z => 2 * Nat.dist (n * ∑ i, V (σ i) z.1 z.2)
+        (n/256 * ∑ i, V i z.1 z.2) < n/256*p^a)
+      ((Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide : 0 < (2:ℕ))
+        (by omega : k+1 ≤ k+2))).trans hσ)
+      (fun _ he => decode_ok hm he)
+
+end Count
+end PHCC
+
+end PartJointCount
+
+
+/-! ## CountingWindow -/
+section PartCountingWindow
+
+/-!
+# Choosing the central counting window
+
+Take m = Z² k and x = Z k, so the natural fluctuation scale √(m k) is
+exactly x. The number of translates L depends only on p and the cost B.
+-/
+namespace PHCC
+
+private theorem window_power (p D x : ℕ) [Fact p.Prime] (hd : 1 ≤ D)
+    (hx : 128*p*D ≤ x) :
+    ∃ a : ℕ, x < (128*p*D)*p^a ∧ 64*(D*p^a) ≤ x := by
+  have hp := (Fact.out : p.Prime)
+  let C := 128*p*D
+  have hC : 0 < C := by unfold C; have := hp.pos; positivity
+  obtain ⟨a,ha,hb⟩ := prime_cover p (x/C) hp
+  refine ⟨a,(Nat.lt_mul_div_succ x hC).trans_le (Nat.mul_le_mul_left C ha),?_⟩
+  have hmc : C*(x/C+1) ≤ 2*x := by
+    rw [Nat.mul_add, Nat.mul_one]
+    have hm := Nat.mul_div_le x C
+    change C ≤ x at hx
+    omega
+  apply Nat.le_of_mul_le_mul_left _ (show 0 < 2*p by have := hp.pos; positivity)
+  calc
+    (2*p) * (64*(D*p^a)) = C * p^a := by unfold C; ring
+    _ ≤ C * (p * (x/C+1)) := Nat.mul_le_mul_left _ hb
+    _ = p * (C * (x/C+1)) := by ring
+    _ ≤ p * (2*x) := Nat.mul_le_mul_left _ hmc
+    _ = 2*p*x := by ring
+
+private theorem window_size {L x q : ℕ} (hl : 16*L ≤ x) (hx : 16 ≤ x)
+    (hq : 64*q ≤ x) : 2*q*L ≤ 2^(x/4) := by
+  calc
+    _ ≤ 2 * (2^q) * (2^L) :=
+      Nat.mul_le_mul (Nat.mul_le_mul_left _ Nat.lt_two_pow_self.le) Nat.lt_two_pow_self.le
+    _ = 2^(1+q+L) := by rw [pow_add, pow_add, pow_one]
+    _ ≤ _ := Nat.pow_le_pow_right (by decide) (by omega)
+
+/-- The window covers the likely overlaps while leaving room for all
+pads. The final two terms bound the costs of masking and summing. -/
+theorem counting_window (p B : ℕ) [Fact p.Prime] :
+    ∃ L Z₀ : ℕ, 1 ≤ L ∧ 64 ≤ Z₀ ∧ ∀ (k Z : ℕ), 1 ≤ k → Z₀ ≤ Z →
+      let m := Z^2*k
+      ∃ a u T : ℕ,
+        let q := p^a
+        let h := (2*B+4)*q + Nat.sqrt (m*(64*k))/4096
+        1 ≤ T ∧ 4*T ≤ m ∧ 64*m*(64*k+1) ≤ T^2 ∧ u+q*L ≤ m/2+1 ∧
+        (∀ w : ℕ, Nat.dist (4*w) m ≤ 4*T → u ≤ w ∧ w < u+q*L) ∧
+        8*h ≤ Z*k ∧ q ≤ Z*k ∧ 2*q*L ≤ 2^(Z*k/4) := by
+  let D := 2*B+4
+  let C := 128*p*D
+  let L := 500*C
+  have hd : 1 ≤ D := by unfold D; omega
+  have hc : 1 ≤ C := by
+    have hp := (Fact.out : p.Prime).pos
+    unfold C
+    exact Nat.succ_le_of_lt (by positivity)
+  have hl : 1 ≤ L := by unfold L; omega
+  refine ⟨L,16*L+20000,hl,by omega,?_⟩
+  intro k Z hk hz
+  let m := Z^2*k
+  let x := Z*k
+  have hx : Z ≤ x := Nat.le_mul_of_pos_right _ hk
+  have hxC : C ≤ x := by unfold L at hz; omega
+  obtain ⟨a,ha,hb⟩ := window_power p D x hd hxC
+  let q := p^a
+  change x < C*q at ha
+  change 64*(D*q) ≤ x at hb
+  have hq : 64*q ≤ x := by have := Nat.le_mul_of_pos_left q hd; omega
+  have hbig : (16*L+20000)*x ≤ m := by
+    unfold m x
+    rw [pow_two,mul_assoc Z]
+    exact Nat.mul_le_mul_right _ hz
+  have hwide : 500*x ≤ q*L := by
+    unfold L
+    rw [show q*(500*C) = 500*(C*q) by ring]
+    exact Nat.mul_le_mul_left _ ha.le
+  have hnarrow : 16*(q*L) ≤ m := by
+    calc
+      _ = 16*L*q := by ring
+      _ ≤ (16*L+20000)*x := Nat.mul_le_mul (by omega) (by omega)
+      _ ≤ m := hbig
+  have hmass : 20000*x ≤ m :=
+    (Nat.mul_le_mul_right x (show 20000 ≤ 16*L+20000 by omega)).trans hbig
+  have hsqrt : Nat.sqrt (m*(64*k)) = 8*x := by
+    rw [show m*(64*k) = (8*x)^2 by unfold m x; ring, Nat.sqrt_eq']
+  refine ⟨a, m/4-100*x, 100*x, ?_⟩
+  change 1 ≤ 100*x ∧ 4*(100*x) ≤ m ∧ 64*m*(64*k+1) ≤ (100*x)^2 ∧
+    m/4-100*x+q*L ≤ m/2+1 ∧
+    (∀ w : ℕ, Nat.dist (4*w) m ≤ 4*(100*x) → m/4-100*x ≤ w ∧ w < m/4-100*x+q*L) ∧
+    8*(D*q + Nat.sqrt (m*(64*k))/4096) ≤ x ∧ q ≤ x ∧ 2*q*L ≤ 2^(x/4)
+  rw [hsqrt]
+  refine ⟨by omega,by omega,?_,by omega,?_,by omega,by omega,
+    window_size (by omega) (by omega) hq⟩
+  · have hmk : m*k = x^2 := by unfold m x; ring
+    have hm := Nat.le_mul_of_pos_right m hk
+    nlinarith only [hmk, hm, Nat.zero_le m]
+  · intro w h
+    unfold Nat.dist at h
+    omega
+
+end PHCC
+
+end PartCountingWindow
+
+
+/-! ## RankBoost -/
+section PartRankBoost
+
+/-!
+# Amplification by a fixed multiple of the error exponent
+
+For k large we use the existing pointwise accuracy: the scaled error 3ε
+is squared by one ternary majority. For bounded k the constant-error
+amplifier suffices. Neither case incurs a factor depending on k in log rank.
+-/
+
+namespace PHCC
+open Finset
+
+/-- Uniform finite-seed probabilistic rank at pointwise error
+min(1/3, 2^(-k)), with the rank bounded for every seed. -/
+def PRankAt {X Y : Type} [Fintype X] [Fintype Y] (p : ℕ) [Fact p.Prime]
+    (r k : ℕ) (f : X → Y → Bool) : Prop :=
+  ∃ (Ω : Type) (_ : Fintype Ω) (_ : Nonempty Ω) (P : Ω → Matrix X Y (ZMod p)),
+    (∀ w, (P w).rank ≤ 2^r) ∧ ∀ x y,
+      max 3 (2^k) * (∑ w, if P w x y = ((f x y).toNat : ZMod p) then 0 else 1)
+        ≤ Fintype.card Ω
+
+/-- The rank overhead depends only on the multiplier of the error exponent. -/
+def rankBoostCost (D : ℕ) : ℕ := 108*(3*D+1)^2
+
+namespace PRankAt
+variable {p r k : ℕ} [Fact p.Prime] {X Y : Type} [Fintype X] [Fintype Y]
+  {f : X → Y → Bool}
+
+/-- In each round, triple the rank budget (with three bits of slack)
+and double the accuracy exponent of the scaled error. -/
+private theorem iter (h : PRankAt p r k f) (hk : 2 ≤ k) (t : ℕ) :
+    ∃ (Ω : Type) (_ : Fintype Ω) (_ : Nonempty Ω) (P : Ω → Matrix X Y (ZMod p)),
+      (∀ w, (P w).rank ≤ 2^(3^t*(r+3)-3)) ∧ ∀ x y,
+        3 * 2^(2^t*(k-2)) * (∑ w, if P w x y = ((f x y).toNat : ZMod p) then 0 else 1)
+          ≤ Fintype.card Ω := by
+  induction t with
+  | zero =>
+    obtain ⟨Ω,hΩ,hne,P,hP,he⟩ := h
+    refine ⟨Ω,hΩ,hne,P,?_,?_⟩
+    · simpa using hP
+    intro x y
+    rw [pow_zero,one_mul]
+    refine (Nat.mul_le_mul_right _ ?_).trans (he x y)
+    apply le_trans _ (le_max_right _ _)
+    calc
+      3 * 2^(k-2) ≤ 2^2 * 2^(k-2) := Nat.mul_le_mul_right _ (by decide)
+      _ = 2^k := by rw [← pow_add, Nat.add_sub_of_le hk]
+  | succ t ih =>
+    obtain ⟨Ω,hΩ,hne,P,hP,he⟩ := ih
+    let Q (w : Ω × Ω × Ω) : Matrix X Y (ZMod p) :=
+      Matrix.of fun x y => maj3 (P w.1 x y) (P w.2.1 x y) (P w.2.2 x y)
+    refine ⟨_,inferInstance,inferInstance,Q,?_,?_⟩
+    · intro w
+      refine (rank_maj3 _ _ _ _ (Nat.one_le_pow _ _ (by decide))
+        (hP w.1) (hP w.2.1) (hP w.2.2)).trans ?_
+      have ht : 3 ≤ 3^t*(r+3) :=
+        le_trans (by omega : 3 ≤ r+3) (Nat.le_mul_of_pos_left _ (by positivity))
+      rw [← Nat.pow_mul, show 4 = (2:ℕ)^2 by decide, ← Nat.pow_add, pow_succ' 3, mul_assoc 3 (3^t)]
+      exact Nat.pow_le_pow_right (by decide) (by omega)
+    · intro x y
+      rw [pow_succ' 2, two_mul, add_mul]
+      exact double_accuracy (fun w (_ : Unit) => P w x y) (fun _ => f x y)
+        () _ (he x y)
+
+private theorem fix_list {a b : ℕ} {Ω : Type} [Fintype Ω] [Nonempty Ω]
+    (K : Type) [Field K] [DecidableEq K] [CharP K p]
+    (P : Ω → Matrix X Y (ZMod p)) (hP : ∀ w, (P w).rank ≤ 2^b)
+    (he : ∀ x y, 2^a * (∑ w, if P w x y = ((f x y).toNat : ZMod p) then 0 else 1)
+        ≤ Fintype.card Ω) : ListApprox K f a b := by
+  intro I _ u v
+  let err (w : Ω) (i : I) := if P w (u i) (v i) = ((f (u i) (v i)).toNat : ZMod p)
+    then 0 else (1:ℕ)
+  have h : (∑ w, 2^a * ∑ i, err w i) ≤ ∑ _ : Ω, Fintype.card I := by
+    rw [← mul_sum, sum_comm, mul_sum]
+    have hh := sum_le_sum (s := univ) (fun i _ => he (u i) (v i))
+    simpa only [err,sum_const,card_univ,smul_eq_mul,mul_comm] using hh
+  obtain ⟨w,_,hw⟩ := exists_le_of_sum_le univ_nonempty h
+  let φ := ZMod.castHom (show p ∣ p from dvd_refl _) K
+  refine ⟨_,(rk_field_map φ (P w)).trans (hP w),?_⟩
+  refine (Nat.mul_le_mul_left _ (sum_le_sum ?_)).trans hw
+  intro i _
+  by_cases hi : P w (u i) (v i) = ((f (u i) (v i)).toNat : ZMod p)
+  · simp [err,hi]
+  · simp only [err,hi,ite_false]
+    split <;> omega
+
+/-- Amplify the error exponent by an arbitrary factor D, then fix a seed
+for any finite list of entries and extend scalars to the target field. -/
+theorem toListApprox (h : PRankAt p r k f) (K : Type) [Field K] [DecidableEq K]
+    [CharP K p] (D : ℕ) : ListApprox K f (D*k) (rankBoostCost D * (r+3)) := by
+  by_cases hk : k ≤ 3
+  · obtain ⟨Ω,hΩ,hne,P,hP,he⟩ := h
+    intro u v
+    obtain ⟨A,hA,ha⟩ := rank_sim K p (f:=f) P hP (fun x y =>
+      (Nat.mul_le_mul_right _ (le_max_left _ _)).trans (he x y)) (D*k) u v
+    refine ⟨A,hA.trans (Nat.pow_le_pow_right (by decide) ?_),ha⟩
+    unfold rankBoostCost
+    have hdk : D*k ≤ 3*D := by rw [mul_comm D]; exact Nat.mul_le_mul_right _ hk
+    exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) 2))
+  let t := (Nat.log 2 (3*D+1)).succ
+  obtain ⟨Ω,hΩ,hne,P,hP,he⟩ := h.iter (by omega) t
+  have ht : 3*D+1 < 2^t := Nat.lt_pow_succ_log_self (by decide) _
+  have ha : D*k ≤ 2^t*(k-2) := by
+    calc
+      D*k ≤ D*(2*(k-2)) := Nat.mul_le_mul_left D (by omega)
+      _ = (2*D)*(k-2) := by ring
+      _ ≤ 2^t*(k-2) := Nat.mul_le_mul_right _ (by omega)
+  have hb : 3^t ≤ rankBoostCost D := by
+    have ht' : 2^t ≤ 2*(3*D+1) := by
+      unfold t
+      rw [Nat.pow_succ']
+      exact Nat.mul_le_mul_left _ (Nat.pow_log_le_self _ (by omega))
+    refine (Nat.pow_le_pow_left (by decide : 3 ≤ 2^2) t).trans ?_
+    rw [← pow_mul, mul_comm 2 t, pow_mul]
+    refine (Nat.pow_le_pow_left ht' _).trans ?_
+    unfold rankBoostCost
+    nlinarith
+  refine fix_list K P (fun w => (hP w).trans (Nat.pow_le_pow_right (by decide) ?_)) ?_
+  · exact (Nat.sub_le _ _).trans (Nat.mul_le_mul_right _ hb)
+  · intro x y
+    refine (Nat.mul_le_mul_right _ ?_).trans (he x y)
+    exact (Nat.pow_le_pow_right (by decide) ha).trans (Nat.le_mul_of_pos_left _ (by decide))
+
+/-- One common orientation works for every legal padding and every
+choice of input list. The rank cost is independent of the padding. -/
+theorem padded {m n s : ℕ} {g : X → Y → Bool} {F : ℕ → Bool}
+    (h : PRankAt p r k (Lift g F n))
+    (K : Type) [Field K] [DecidableEq K] [CharP K p]
+    (hg : DependsOnBoth g) (hs : s = 1 ∨ s = 2)
+    (hx : s = 2 ↔ IsXorGadget g) (hm : 2*m ≤ n) (D : ℕ) :
+    ∃ e : Bool, ∀ j, m ≤ j → j ≤ n-2*m →
+      ListApprox K (fun x y : Bits m => orient F n e (j+s*bitOverlap x y))
+        (D*k) (rankBoostCost D * (r+3)) := by
+  obtain ⟨t,e,ht,he,hpad⟩ := gadget_padded_reduction g hg
+  have hts : t = s := by have := he.trans hx.symm; omega
+  subst t
+  refine ⟨e,?_⟩
+  intro j hj hj' I _ u v
+  obtain ⟨A,B,hab⟩ := hpad m n j hj (by omega)
+  obtain ⟨M,hM,herr⟩ := h.toListApprox K D (fun i => A (u i)) (fun i => B (v i))
+  refine ⟨M.submatrix A B,(M.rank_submatrix_le A B).trans hM,?_⟩
+  have hval (x y : Bits m) :
+      orient F n e (j+s*bitOverlap x y) = Lift g F n (A x) (B y) := by
+    rw [← hab x y,lift_flipped]
+  simpa only [Matrix.submatrix_apply,hval] using herr
+
+end PRankAt
+
+end PHCC
+
+end PartRankBoost
+
+
+/-! ## SharpRigid -/
+section PartSharpRigid
+
+/-!
+# The rigidity scale for variable accuracy
+
+Use a window of length m = Z² k. With H = k the square root in the price
+bound is exactly Zk, so the rank threshold and error exponents are integers.
+-/
+
+namespace PHCC
+
+/-- The error allowance includes a union bound over three error sources. -/
+theorem sharp_rigid {K : Type} [Field K] {m Z k : ℕ}
+    (hm : m = Z^2*k) (hZ : 64 ≤ Z) (hk : 1 ≤ k)
+    {c : K} {P} (hp : PriceRules (m:ℝ) (kernelMat m c) P)
+    (A : Matrix (Bits m) (Bits m) K)
+    (he : 2^(64*k) * supportCount (kernelMat m c - A) ≤ 3*2^(2*m)) :
+    2^(Z*k) < A.rank := by
+  have hs : 64*k ≤ m := by
+    rw [hm]
+    exact Nat.mul_le_mul_right _ (hZ.trans (Nat.le_self_pow (by decide : 2 ≠ 0) _))
+  have hs' : 32*k ≤ 2*m := by omega
+  have he' : supportCount (kernelMat m c - A) ≤ 2^(2*m-32*k) := by
+    apply Nat.le_of_mul_le_mul_left (c := 2^(64*k)) _ (by positivity)
+    refine he.trans ?_
+    calc
+      _ ≤ 2^(32*k) * 2^(2*m) :=
+        Nat.mul_le_mul_right _ ((by decide : 3 ≤ 2^2).trans
+          (Nat.pow_le_pow_right (by decide) (by omega)))
+      _ = _ := by
+        rw [← pow_add, ← pow_add, show 32*k+2*m = 64*k+(2*m-32*k) by omega]
+  have hrange : (k:ℝ) ≤ (m:ℝ)/64 := by
+    have h64 : (64:ℝ)*k ≤ m := by exact_mod_cast hs
+    linarith
+  have hcast : 2*(m:ℝ) - 32*(k:ℝ) = ((2*m-32*k : ℕ) : ℝ) := by
+    rw [Nat.cast_sub hs']
+    push_cast
+    rfl
+  have hsq : (m:ℝ)*k = ((↑(Z*k) : ℝ))^2 := by
+    rw [hm]
+    push_cast
+    ring
+  have h := price_rigidity hp (H := (k:ℝ)) (by exact_mod_cast hk) hrange A
+  rw [hcast, Real.rpow_natCast, hsq, Real.sqrt_sq (by positivity), Real.rpow_natCast] at h
+  have hrank := h (by exact_mod_cast he')
+  exact_mod_cast hrank
+
+/-- Rounding up in units of k adds at most k to the exponent.
+The constant C depends only on the minimum scale and amplification cost. -/
+theorem choose_scale (Z₀ L : ℕ) : ∃ C : ℕ, ∀ r k : ℕ, 1 ≤ k → ∃ Z : ℕ,
+    Z₀ ≤ Z ∧ 8*(rankBoostCost (64+L)*(r+3)) ≤ Z*k ∧ Z*k ≤ C*(r+k) := by
+  let D := rankBoostCost (64+L)
+  refine ⟨Z₀+1+24*D, ?_⟩
+  intro r k hk
+  let A := 8*(D*(r+3))
+  refine ⟨Z₀ + (A/k + 1), Nat.le_add_right _ _, ?_, ?_⟩
+  · have h := Nat.lt_mul_div_succ A hk
+    rw [Nat.mul_comm] at h
+    exact h.le.trans (Nat.mul_le_mul_right _ (by omega))
+  · calc
+      _ = (Z₀+1)*k + (A/k)*k := by ring
+      _ ≤ (Z₀+1)*(r+k) + A :=
+        Nat.add_le_add (Nat.mul_le_mul_left _ (by omega)) (Nat.div_mul_le_self _ _)
+      _ ≤ (Z₀+1)*(r+k) + 24*D*(r+k) := by
+        apply Nat.add_le_add_left
+        calc
+          A = (8*D)*(r+3) := by unfold A; ring
+          _ ≤ (8*D)*(3*(r+k)) := Nat.mul_le_mul_left _ (by omega)
+          _ = _ := by ring
+      _ = _ := by rw [Nat.add_mul (Z₀+1) (24*D)]
+
+end PHCC
+
+end PartSharpRigid
+
+
+/-! ## ShiftDecode -/
+section PartShiftDecode
+
+/-!
+# Decoding short translated windows one residue at a time
+
+Choose a separate list of input pairs for each residue. Approximating a
+window on its own list charges errors only for the shifts in that window.
+The masks are tested simultaneously. Their rank cost is paid in every
+summand but their error cost is paid just once.
+-/
+
+namespace PHCC
+
+open Finset
+variable {K : Type} [Field K] [DecidableEq K]
+variable {m n q L J s R k h t a u : ℕ} {F : ℕ → Bool}
+
+namespace ShiftDecode
+
+/-- The smallest integer at least u in a given residue class. -/
+private def first (u q r : ℕ) : ℕ := u + (r + q - u % q) % q
+
+private theorem first_lt (hq : 0 < q) (u r : ℕ) : first u q r < u + q :=
+  Nat.add_lt_add_left (Nat.mod_lt _ hq) _
+
+private theorem decompose (hq : 0 < q) {w r : ℕ} (hr : w % q = r)
+    (hl : u ≤ w) (hu : w < u + q*L) :
+    ∃ z : Fin L, w = first u q r + q*z.val := by
+  subst r
+  have hm : w % q + q ≡ w [MOD q] := by simp [Nat.ModEq]
+  have huq := Nat.mod_lt u hq
+  have he : (w % q + q - u % q) % q = (w-u) % q :=
+    Nat.ModEq.sub (by omega) hl hm (Nat.mod_modEq u q)
+  have ht : (w-u)/q < L := (Nat.div_lt_iff_lt_mul hq).mpr (by rw [Nat.mul_comm]; omega)
+  refine ⟨⟨_,ht⟩, ?_⟩
+  simp only [first, he, Nat.add_assoc, Nat.mod_add_div]
+  omega
+
+/-- Add the errors within a single restricted list. -/
+private theorem on_list {I : Type} [Fintype I] (x y : I → Bits m)
+    (P : I → Prop) [DecidablePred P]
+    (f : Fin J → Bits m → Bits m → Bool) (c : Fin J → K)
+    (T : Matrix (Bits m) (Bits m) K)
+    (hval : ∀ z, P z → ∑ i, c i * ((f i (x z) (y z)).toNat : K) = T (x z) (y z))
+    (hf : ∀ i, ListApprox K (f i) t R)
+    (hL : 0 < L) (hJ : J ≤ L) (ht : 2^k * L ≤ 2^t) :
+    ∃ B : Matrix (Bits m) (Bits m) K, B.rank ≤ L * 2^R ∧
+      2^k * (∑ z, if P z ∧ B (x z) (y z) ≠ T (x z) (y z) then 1 else 0) ≤
+        Fintype.card I := by
+  choose A hA using fun i => hf i x y
+  let B := ∑ i, c i • A i
+  let E := fun (i : Fin J) (z : I) =>
+    if A i (x z) (y z) = ((f i (x z) (y z)).toNat : K) then 0 else (1 : ℕ)
+  refine ⟨B, (rank_sum_smul A c (2^R) (fun i => (hA i).1)).trans
+    (Nat.mul_le_mul_right _ (by simpa using hJ)), ?_⟩
+  have hz (z : I) : (if P z ∧ B (x z) (y z) ≠ T (x z) (y z) then 1 else 0)
+      ≤ ∑ i, E i z := by
+    split
+    · rename_i hw
+      by_cases he : ∀ i, A i (x z) (y z) = ((f i (x z) (y z)).toNat : K)
+      · exfalso
+        apply hw.2
+        simp only [B, Matrix.sum_apply, Matrix.smul_apply, smul_eq_mul, he]
+        exact hval z hw.1
+      · push Not at he
+        obtain ⟨i,hi⟩ := he
+        have hi' : E i z = 1 := ite_eq_right hi
+        exact hi'.ge.trans (single_le_sum (fun j _ => Nat.zero_le (E j z)) (mem_univ i))
+    · exact Nat.zero_le _
+  refine (Nat.mul_le_mul_left _ (sum_le_sum fun z _ => hz z)).trans ?_
+  apply Nat.le_of_mul_le_mul_left (c := L) _ hL
+  rw [← Nat.mul_assoc, Nat.mul_comm L (2^k), sum_comm]
+  refine (Nat.mul_le_mul_right _ ht).trans ?_
+  rw [Finset.mul_sum]
+  refine (sum_le_sum (fun i _ => (hA i).2)).trans ?_
+  simp only [sum_const, card_univ, Fintype.card_fin, smul_eq_mul]
+  exact Nat.mul_le_mul_right _ hJ
+
+/-- Averaging over the disjoint residue classes loses no factor q. -/
+private theorem union_fibers {I : Type} [Fintype I] (ρ : I → Fin q)
+    (E : Fin q → I → ℕ)
+    (hE : ∀ r, 2^k * (∑ z : {z // ρ z = r}, E r z.val) ≤
+      Fintype.card {z // ρ z = r}) :
+    2^k * (∑ z, E (ρ z) z) ≤ Fintype.card I := by
+  have hc := Fintype.sum_fiberwise ρ (fun _ => (1 : ℕ))
+  simp only [sum_const, card_univ, smul_eq_mul, Nat.mul_one] at hc
+  rw [← Fintype.sum_fiberwise ρ (fun z => E (ρ z) z), Finset.mul_sum, ← hc]
+  refine sum_le_sum fun r _ => ?_
+  have he (z : {z // ρ z = r}) : E (ρ z.val) z.val = E r z.val := by rw [z.property]
+  simp_rw [he]
+  exact hE r
+
+private abbrev Pair (m : ℕ) := Bits m × Bits m
+
+private def residue (hq : 0 < q) (z : Pair m) : Fin q :=
+  ⟨bitOverlap z.1 z.2 % q, Nat.mod_lt _ hq⟩
+
+private def inRange (u q L : ℕ) (z : Pair m) : Prop :=
+  u ≤ bitOverlap z.1 z.2 ∧ bitOverlap z.1 z.2 < u+q*L
+
+private instance (z : Pair m) : Decidable (inRange u q L z) := by
+  unfold inRange
+  infer_instance
+
+/-- Combine one receiver for each residue using approximate masks. The error
+bound includes the mask error, the interval tail, and the active receiver. -/
+private theorem combine (hq : 0 < q) (T : Matrix (Bits m) (Bits m) K)
+    (M : ℕ → Matrix (Bits m) (Bits m) K)
+    (hm : ∀ r, r < q → (M r).rank ≤ 2^h)
+    (he : 2^k * (∑ z : Pair m, if (∀ r : Fin q,
+      M r.val z.1 z.2 = if bitOverlap z.1 z.2 % q = r.val then 1 else 0)
+        then 0 else 1) ≤ Fintype.card (Pair m))
+    (hi : 2^k * (∑ z : Pair m, if inRange u q L z then 0 else 1) ≤ Fintype.card (Pair m))
+    (B : Fin q → Matrix (Bits m) (Bits m) K)
+    (hr : ∀ r, (B r).rank ≤ L*2^R)
+    (hb : ∀ r, 2^k * (∑ z : {z : Pair m // residue hq z = r},
+      if inRange u q L z.val ∧ B r z.val.1 z.val.2 ≠ T z.val.1 z.val.2 then 1 else 0)
+        ≤ Fintype.card {z : Pair m // residue hq z = r}) :
+    ∃ A : Matrix (Bits m) (Bits m) K, A.rank ≤ q*L*2^(R+h) ∧
+      2^k * supportCount (T-A) ≤ 3*2^(2*m) := by
+  let V := fun r : Fin q => Matrix.of fun x y => M r.val x y * B r x y
+  let A := ∑ r, V r
+  have hV (r : Fin q) : (V r).rank ≤ L*2^(R+h) := by
+    refine (rk_pointwise_mul (M r.val) (B r)).trans ?_
+    refine (Nat.mul_le_mul (hm _ r.isLt) (hr r)).trans ?_
+    rw [pow_add]; exact (by ring : 2^h*(L*2^R) = L*(2^R*2^h)).le
+  refine ⟨A, ?_, ?_⟩
+  · have hA := rank_sum_smul V (fun _ => (1 : K)) _ hV
+    simpa only [A, one_smul, Fintype.card_fin, Nat.mul_assoc] using hA
+  let good := fun z : Pair m => ∀ r : Fin q,
+    M r.val z.1 z.2 = if bitOverlap z.1 z.2 % q = r.val then 1 else 0
+  let _ : DecidablePred good := fun z => by unfold good; infer_instance
+  have read (z : Pair m) (hg : good z) : A z.1 z.2 = B (residue hq z) z.1 z.2 := by
+    unfold A
+    rw [Matrix.sum_apply, Fintype.sum_eq_single (residue hq z)]
+    · change M (residue hq z).val z.1 z.2 * _ = _
+      rw [hg (residue hq z), ite_eq_left (by rfl), one_mul]
+    · intro r hne
+      have hn : bitOverlap z.1 z.2 % q ≠ r.val := fun h => hne (Fin.ext h.symm)
+      simp only [V, Matrix.of_apply, hg r, ite_eq_right hn, zero_mul]
+  let E := fun (r : Fin q) (z : Pair m) =>
+    if inRange u q L z ∧ B r z.1 z.2 ≠ T z.1 z.2 then 1 else (0 : ℕ)
+  have total := union_fibers (residue hq) E hb
+  have bound : supportCount (T-A) ≤ ∑ z : Pair m,
+      ((if good z then 0 else 1) + (if inRange u q L z then 0 else 1) +
+        E (residue hq z) z) := by
+    unfold supportCount
+    rw [card_filter]
+    refine sum_le_sum fun z _ => ?_
+    split
+    · rename_i hbad
+      by_cases hg : good z
+      · by_cases hin : inRange u q L z
+        · have hn : B (residue hq z) z.1 z.2 ≠ T z.1 z.2 := by
+            intro h
+            apply hbad
+            rw [Matrix.sub_apply, read z hg, h, sub_self]
+          simp [E, hg, hin, hn]
+        · rw [ite_eq_right hin]; omega
+      · rw [ite_eq_right hg]; omega
+    · exact Nat.zero_le _
+  refine (Nat.mul_le_mul_left _ bound).trans ?_
+  rw [sum_add_distrib, sum_add_distrib, Nat.mul_add, Nat.mul_add]
+  refine (Nat.add_le_add (Nat.add_le_add he hi) total).trans ?_
+  have hcard : Fintype.card (Pair m) = 2^(2*m) := by simp [Pair, Bits, two_mul, pow_add]
+  rw [hcard]; omega
+
+/-- Subtract the first representative from each start in the window. On
+this residue class the remaining displacement is an integral step count. -/
+private theorem one_residue (hs : s=1 ∨ s=2) (hq : 0 < q) (hL : 0 < L)
+    (hu : u+q*L ≤ m/2+1) (ht : 2^k*L ≤ 2^t)
+    (hlist : ∀ j, m ≤ j → j ≤ n-2*m →
+      ListApprox K (fun x y : Bits m => F (j+s*bitOverlap x y)) t R)
+    (z : K) (j : Fin J → ℕ) (b : Fin J → K) (hJ : J ≤ L)
+    (hj : ∀ i, 2*m ≤ j i ∧ j i ≤ n-2*m)
+    (hwin : ∀ v : Fin L,
+      ∑ i, b i * ((F (j i + s*q*v.val)).toNat : K) = (z^q)^v.val)
+    (r : Fin q) :
+    ∃ B : Matrix (Bits m) (Bits m) K, B.rank ≤ L*2^R ∧
+      2^k * (∑ w : {w : Pair m // residue hq w = r},
+        if inRange u q L w.val ∧ B w.val.1 w.val.2 ≠ kernelMat m z w.val.1 w.val.2
+          then 1 else 0) ≤ Fintype.card {w : Pair m // residue hq w = r} := by
+  let α := first u q r.val
+  have hα : s*α ≤ m := by
+    have ha : α < u + q := first_lt hq _ _
+    have hqL := Nat.le_mul_of_pos_right q hL
+    rcases hs with rfl|rfl <;> omega
+  let f := fun i (x y : Bits m) => F (j i - s*α + s*bitOverlap x y)
+  have hf (i : Fin J) : ListApprox K (f i) t R :=
+    hlist (j i - s*α) (by have := (hj i).1; omega) (by have := (hj i).2; omega)
+  apply on_list (fun w : {w : Pair m // residue hq w = r} => w.val.1)
+    (fun w => w.val.2) (fun w => inRange u q L w.val) f
+    (fun i => z^α*b i) (kernelMat m z) _ hf hL hJ ht
+  intro w hw
+  have hres : bitOverlap w.val.1 w.val.2 % q = r.val :=
+    congrArg Fin.val w.property
+  obtain ⟨v,hv⟩ := decompose hq hres hw.1 hw.2
+  change bitOverlap w.val.1 w.val.2 = α + q*v.val at hv
+  have hval (i : Fin J) : f i w.val.1 w.val.2 = F (j i + s*q*v.val) := by
+    unfold f
+    rw [hv, Nat.mul_add, ← Nat.mul_assoc, ← Nat.add_assoc, Nat.sub_add_cancel
+      (show s*α ≤ j i by have := (hj i).1; omega)]
+  calc
+    _ = z^α * ∑ i, b i * ((F (j i + s*q*v.val)).toNat : K) := by
+      rw [Finset.mul_sum]
+      refine sum_congr rfl fun i _ => ?_
+      rw [hval, mul_assoc]
+    _ = kernelMat m z w.val.1 w.val.2 := by
+      rw [hwin, kernelMat, Matrix.of_apply, hv, pow_add, pow_mul]
+
+end ShiftDecode
+
+/-- Recover an exponential kernel from short windows and approximate
+residue masks, unless the profile is already periodic on its center.
+The loss in error is a factor of three, independent of q. -/
+theorem shift_decode [IsAlgClosed K] {p : ℕ} [Fact p.Prime] [CharP K p]
+    (hs : s=1 ∨ s=2) (hm0 : 0 < m) (hq : 0 < q) (hL : 0 < L)
+    (ha : L ≤ p^a) (hu : u+q*L ≤ m/2+1) (ht : 2^k*L ≤ 2^t)
+    (hlist : ∀ j, m ≤ j → j ≤ n-2*m →
+      ListApprox K (fun x y : Bits m => F (j+s*bitOverlap x y)) t R)
+    (M : ℕ → Matrix (Bits m) (Bits m) K) (hm : ∀ r, r<q → (M r).rank ≤ 2^h)
+    (he : 2^k * (∑ z : Bits m × Bits m, if (∀ r : Fin q,
+      M r.val z.1 z.2 = if bitOverlap z.1 z.2 % q = r.val then 1 else 0)
+        then 0 else 1) ≤ Fintype.card (Bits m × Bits m))
+    (hi : 2^k * (∑ z : Bits m × Bits m,
+      if u ≤ bitOverlap z.1 z.2 ∧ bitOverlap z.1 z.2 < u+q*L
+        then 0 else 1) ≤ Fintype.card (Bits m × Bits m)) :
+    Central F n (5*m) (s*q*p^a) ∨
+      ∃ (c : K) (A : Matrix (Bits m) (Bits m) K), c ≠ 0 ∧ c ≠ 1 ∧
+        A.rank ≤ q*L*2^(R+h) ∧ 2^k*supportCount (kernelMat m c - A) ≤ 3*2^(2*m) := by
+  obtain ⟨L, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hL.ne'
+  rcases window_alternative (fun j => ((F j).toNat : K)) L (s*q) (2*m) (n-2*m) p a ha
+    with ⟨c,J,j,b,hc,hc',hJ,hj,hwin⟩ | hper
+  · right
+    obtain ⟨z,hz⟩ := IsAlgClosed.exists_pow_nat_eq c hq
+    have hz0 : z ≠ 0 := fun he => hc (by rw [← hz, he, zero_pow hq.ne'])
+    have hz1 : z ≠ 1 := fun he => hc' (by rw [← hz, he, one_pow])
+    rw [← hz] at hwin
+    choose B hB using ShiftDecode.one_residue hs hq hL hu ht hlist z j b hJ hj hwin
+    obtain ⟨A,hr,he'⟩ := ShiftDecode.combine (L := L+1) (R := R) (u := u)
+      hq (kernelMat m z) M hm he hi B (fun r => (hB r).1) (fun r => (hB r).2)
+    exact ⟨z,A,hz0,hz1,hr,he'⟩
+  · left
+    have hlen : s*q*(L+1) ≤ 3*m := by
+      change u+q*(L+1) ≤ m/2+1 at hu
+      rw [Nat.mul_assoc]
+      rcases hs with rfl|rfl <;> omega
+    intro j hj hj'
+    have he' := hper j (by omega) (by omega)
+    cases h1 : F j <;> cases h2 : F (j + s*q*p^a) <;>
+      simp_all only [Bool.toNat_false, Bool.toNat_true, Nat.cast_one, Nat.cast_zero,
+        zero_ne_one, one_ne_zero]
+
+end PHCC
+
+end PartShiftDecode
+
+
+/-! ## QuantPeriod -/
+section PartQuantPeriod
+
+/-! Quantitative extraction of a central period. The same scale controls
+the rank threshold, window length and cost of later correcting the tails. -/
+
+namespace PHCC
+
+private theorem digit_cost (K : Type) [Field K] {m : ℕ} (i : Fin m) :
+    BinCost K 0 (fun x y : Bits m => (x i && y i).toNat) := by
+  intro j
+  rw [zero_mul,pow_zero]
+  cases j with
+  | zero =>
+    simp only [Nat.choose_zero_right, Nat.cast_one]
+    exact rk_ones
+  | succ j =>
+    cases j with
+    | zero =>
+      have he : ∀ a b : Bool, (((a && b).toNat.choose 1 : ℕ) : K) =
+          (a.toNat:K) * b.toNat := by
+        intro a b
+        cases a <;> cases b <;> simp
+      simp only [he]
+      exact rk_rect (fun x : Bits m => ((x i).toNat:K)) (fun y : Bits m => ((y i).toNat:K))
+    | succ j =>
+      have he : ∀ b : Bool, b.toNat.choose (j+2) = 0 := by
+        intro b
+        apply Nat.choose_eq_zero_of_lt
+        cases b <;> simp
+      simp only [he, Nat.cast_zero]
+      simpa using (rk_rect (fun _ : Bits m => (0:K)) (fun _ : Bits m => (0:K)))
+
+/-- One approximation works for every residue. -/
+theorem modular_overlap (K : Type) [Field K] (p : ℕ) [Fact p.Prime] [CharP K p]
+    {B : ℕ} (hb : 8 ≤ B) (hB : 4 * Count.gap p B ^ 2 ≤ 2^B)
+    (m k a : ℕ) (hk : 1 ≤ k) :
+    Joint K ((2*B+4)*p^a + Nat.sqrt (m*k)/4096) k
+      (fun x y : Bits m => bitOverlap x y % p^a) := by
+  have h := (Count.counting K p (Bits m) (Bits m) hb hB m).1 0 k _
+    hk (digit_cost K) a
+  simpa only [bitOverlap, Count.M, Count.width, zero_add,one_mul] using h
+
+private theorem interval_good {m k T u w : ℕ}
+    (ht : 1 ≤ T) (htm : 4*T ≤ m) (htk : 64*m*(k+1) ≤ T^2)
+    (hi : ∀ v : ℕ, Nat.dist (4*v) m ≤ 4*T → u ≤ v ∧ v < w) :
+    2^k * (∑ z : Bits m × Bits m,
+      if u ≤ bitOverlap z.1 z.2 ∧ bitOverlap z.1 z.2 < w then 0 else 1) ≤
+      Fintype.card (Bits m × Bits m) := by
+  refine le_trans (Nat.mul_le_mul_left _ (Finset.sum_le_sum ?_))
+    (overlap_tail htm htk ht)
+  intro z _
+  by_cases h : Nat.dist (4 * bitOverlap z.1 z.2) m ≤ 4*T
+  · exact (ite_eq_left (hi _ h)).le.trans (Nat.zero_le _)
+  · rw [ite_eq_right h]
+    split <;> omega
+
+private theorem scale_rank {q L R h z : ℕ} (h₁ : 2*q*L ≤ 2^(z/4))
+    (h₂ : 8*h ≤ z) (h₃ : 8*R ≤ z) : q*L*2^(R+h) ≤ 2^z := by
+  have ha : q*L ≤ 2*q*L := Nat.mul_le_mul_right _ (by omega)
+  apply (Nat.mul_le_mul_right _ (ha.trans h₁)).trans
+  rw [←pow_add]
+  exact Nat.pow_le_pow_right (by decide) (by omega)
+
+private theorem scale_err {k L : ℕ} (hk : 1 ≤ k) :
+    2^(64*k)*L ≤ (2:ℕ)^((64+L)*k) := by
+  rw [add_mul, pow_add]
+  exact Nat.mul_le_mul_left _ (Nat.lt_two_pow_self.le.trans
+    (Nat.pow_le_pow_right (by decide) (Nat.le_mul_of_pos_right _ hk)))
+
+/-- For each sufficiently large integer scale Z, a log-rank budget
+proportional to Zk forces period s times a power of p of order at most Zk
+away from the outer 5 Z²k layers at each end. -/
+theorem quantitative_period (p : ℕ) [Fact p.Prime] (geo : Geometry p) :
+    ∃ C Z₀ L : ℕ, 64 ≤ Z₀ ∧ ∀ {X Y : Type} [Fintype X] [Fintype Y]
+      {g : X → Y → Bool} {F : ℕ → Bool} {n s r k Z : ℕ},
+      DependsOnBoth g → (s = 1 ∨ s = 2) → (s = 2 ↔ IsXorGadget g) →
+      1 ≤ k → Z₀ ≤ Z → 8*(rankBoostCost (64+L)*(r+3)) ≤ Z*k →
+      PRankAt p r k (Lift g F n) →
+      ∃ a, p^a ≤ C*(Z*k) ∧ Central F n (5*(Z^2*k)) (s*p^a) := by
+  classical
+  obtain ⟨K,hK,hAlg,hChar,hPrice⟩ := geo
+  obtain ⟨B,hb,hB⟩ := Count.bigBlock p
+  obtain ⟨L,Z₀,hL,hZ₀,hw⟩ := counting_window p B
+  obtain ⟨b,hb',_⟩ := prime_cover p L Fact.out
+  refine ⟨p^b,Z₀,L,hZ₀,?_⟩
+  intro X Y _ _ g F n s r k Z hg hs hx hk hz hr h
+  let m := Z^2*k
+  have hZ := hZ₀.trans hz
+  have hm : 64 ≤ m := hZ.trans ((Nat.le_self_pow (by decide : 2 ≠ 0) Z).trans
+    (Nat.le_mul_of_pos_right _ hk))
+  obtain ⟨a,u,T,ht,htm,htk,hu,hi,hh,hq,hqL⟩ := hw k Z hk hz
+  refine ⟨a+b,by rw [pow_add,mul_comm]; exact Nat.mul_le_mul_left _ hq, ?_⟩
+  by_cases hn : 2*m ≤ n
+  · obtain ⟨e,hlist⟩ := h.padded K hg hs hx hn (64+L)
+    have hmask := modular_overlap K p hb hB m (64*k) a (by omega)
+    obtain ⟨M,hM,he⟩ := hmask.masks (p^a)
+    have hqp : 0 < p^a := pow_pos (Fact.out : p.Prime).pos _
+    rcases shift_decode (p := p) hs (by omega : 0 < m) hqp hL
+        (Nat.le_of_succ_le hb') hu (scale_err hk) hlist M hM he
+        (interval_good ht htm htk hi) with hc | ⟨c,A,hc0,hc1,hA,he'⟩
+    · rw [pow_add,← mul_assoc s]
+      exact undo_orient hc
+    · obtain ⟨P,hP⟩ := hPrice m hm c hc0 hc1
+      exact ((sharp_rigid rfl hZ hk hP A he').not_ge
+        (hA.trans (scale_rank hqL hh hr))).elim
+  · change Central F n (5*m) _
+    intro j hj hj'
+    omega
+
+end PHCC
+
+end PartQuantPeriod
+
+
+/-! ## TailArithmetic -/
+section PartTailArithmetic
+
+/-!
+# Degree budget for truncated counting
+
+The recursion samples about 1/64 of the positions, retains counts below
+t/16, and asks for one more bit of accuracy. The recursive call consumes
+at most half of the degree budget when t exceeds the base-case cutoff.
+-/
+
+namespace PHCC
+
+theorem tail_radius {t k : ℕ} (hk : 1 ≤ k) (ht : 4194304*k < t) :
+    1024*(Nat.sqrt (t*k)+k) ≤ t := by
+  have hs : 2048 * Nat.sqrt (t*k) ≤ t := by
+    apply (Nat.pow_le_pow_iff_left (by decide : (2:ℕ) ≠ 0)).mp
+    nlinarith only [Nat.sqrt_le (t*k), Nat.mul_le_mul_left t ht.le]
+  omega
+
+theorem tail_shrink {t k : ℕ} (hk : 1 ≤ k) (ht : 4194304*k < t) :
+    2*(Nat.sqrt (t/16*(k+1))+(k+1)) ≤ Nat.sqrt (t*k)+k := by
+  have hs : 2048*k ≤ Nat.sqrt (t*k) := by
+    rw [Nat.le_sqrt]
+    nlinarith only [Nat.mul_le_mul_right k ht.le]
+  have hd : 8 * (t/16*(k+1)) ≤ t*k := by
+    have hh := Nat.mul_le_mul (Nat.div_mul_le_self t 16) (by omega : k+1 ≤ 2*k)
+    nlinarith only [hh]
+  have hb : 8 * Nat.sqrt (t/16*(k+1)) ≤ 3 * (Nat.sqrt (t*k) + 1) := by
+    apply (Nat.pow_le_pow_iff_left (by decide : (2:ℕ) ≠ 0)).mp
+    have hu := Nat.lt_succ_sqrt (t*k)
+    simp only [Nat.succ_eq_add_one] at hu
+    nlinarith only [hd, hu, Nat.sqrt_le (t/16*(k+1)), Nat.zero_le (t*k)]
+  omega
+
+end PHCC
+
+end PartTailArithmetic
+
+
+/-! ## TailEstimate -/
+section PartTailEstimate
+
+/-!
+# Estimating a Hamming weight near a threshold
+
+Normalize a sample of M = ⌊n/64⌋+1 bits by the integer factor 64.
+Its expected value after normalization lies between W and W + 64.
+The permitted discrepancy grows with W once the threshold is far below W.
+-/
+
+namespace PHCC
+
+private theorem sampling_mean {W n : ℕ} (hn : 0 < n) (hw : W ≤ n) :
+    let μ := (W:ℝ) / n
+    let M := n/64+1
+    (W:ℝ) ≤ 64 * ((M:ℝ)*μ) ∧ 64 * ((M:ℝ)*μ) ≤ W + 64 := by
+  let M := n/64+1
+  have h₁ : (n:ℝ) ≤ 64*(M:ℝ) := by
+    exact_mod_cast (show n ≤ 64*M by unfold M; omega)
+  have h₂ : 64*(M:ℝ) ≤ (n:ℝ)+64 := by
+    exact_mod_cast (show 64*M ≤ n+64 by unfold M; omega)
+  have h₃ : (W:ℝ) ≤ n := by exact_mod_cast hw
+  have hn' : (0:ℝ) < n := by exact_mod_cast hn
+  have hnn : (0:ℝ) ≤ W := by positivity
+  change (W:ℝ) ≤ 64 * ((M:ℝ)*(W/n)) ∧ 64 * ((M:ℝ)*(W/n)) ≤ W + 64
+  rw [← mul_assoc, ← mul_div_assoc]
+  constructor
+  · apply (le_div_iff₀ hn').mpr
+    linarith only [mul_le_mul_of_nonneg_right h₁ hnn]
+  · apply (div_le_iff₀ hn').mpr
+    linarith only [mul_le_mul_of_nonneg_right h₂ hnn, h₃]
+
+private theorem sampling_deviation {W t k u : ℕ} (hk : 1 ≤ k)
+    (ht : 4194304*k < t) (hu : 1 ≤ u) (hcap : 1024*u ≤ t) (hsq : t*k ≤ u^2)
+    {m : ℝ} (hmean : (W:ℝ) ≤ 64*m ∧ 64*m ≤ W+64) :
+    ∃ T : ℝ, 0 < T ∧ 4 * (m+T) * ((k:ℝ)+2) ≤ T^2 ∧
+      ∀ S : ℕ, |(S:ℝ)-m| < T →
+        ((W ≤ 2*t ∧ W ≤ 64*S+256*u ∧ 64*S ≤ W+256*u) ∨
+          (t ≤ W ∧ t+256*u ≤ 64*S)) := by
+  have hkr : (1:ℝ) ≤ k := by exact_mod_cast hk
+  have htr : 4194304*(k:ℝ) < t := by exact_mod_cast ht
+  have hur : (1:ℝ) ≤ u := by exact_mod_cast hu
+  have hc : 1024*(u:ℝ) ≤ t := by exact_mod_cast hcap
+  have hsq' : (t:ℝ)*k ≤ (u:ℝ)^2 := by exact_mod_cast hsq
+  obtain ⟨hl,hh⟩ := hmean
+  by_cases hw : W ≤ 2*t
+  · have hwr : (W:ℝ) ≤ 2*t := by exact_mod_cast hw
+    refine ⟨2*u, by linarith, ?_, ?_⟩
+    · have ha : m + 2*u ≤ (t:ℝ)/8 := by linarith
+      have hb : (k:ℝ)+2 ≤ 3*k := by linarith
+      have hmul := mul_le_mul ha hb (by positivity) (by positivity)
+      linarith only [hmul,hsq',sq_nonneg (u:ℝ)]
+    · intro S hS
+      obtain ⟨h₁,h₂⟩ := abs_lt.mp hS
+      refine Or.inl ⟨hw,?_,?_⟩
+      · exact_mod_cast (show (W:ℝ) ≤ 64*S+256*u by linarith)
+      · exact_mod_cast (show 64*(S:ℝ) ≤ W+256*u by linarith)
+  · have hwr : 2*(t:ℝ) < W := by exact_mod_cast lt_of_not_ge hw
+    refine ⟨(W:ℝ)/256, by linarith, ?_, ?_⟩
+    · have ha : m + W/256 ≤ (W:ℝ)/32 := by linarith
+      have hb : (k:ℝ)+2 ≤ (W:ℝ)/8192 := by linarith
+      have hmul := mul_le_mul ha hb (by positivity) (by positivity)
+      linarith only [hmul]
+    · intro S hS
+      have h₁ := (abs_lt.mp hS).1
+      refine Or.inr ⟨by omega,?_⟩
+      exact_mod_cast (show (t:ℝ)+256*u ≤ 64*S by linarith)
+
+/-- Count the sampled words whose rescaled estimate can lead to a
+wrong answer in the truncated weight computation. -/
+theorem tail_estimate {n t k : ℕ} (hn : 0 < n) (hk : 1 ≤ k) (ht : 4194304*k < t)
+    (x : Bits n) :
+    let W := ∑ i, (x i).toNat
+    let r := 256*(Nat.sqrt (t*k)+k)
+    2^(k+1) * (∑ w : Fin (n/64+1) → Fin n,
+      let S := ∑ i, (x (w i)).toNat
+      if ((W ≤ 2*t ∧ W ≤ 64*S+r ∧ 64*S ≤ W+r) ∨ (t ≤ W ∧ t+r ≤ 64*S)) then 0 else 1)
+        ≤ Fintype.card (Fin (n/64+1) → Fin n) := by
+  let _ : Nonempty (Fin n) := Fin.pos_iff_nonempty.mp hn
+  let W := ∑ i, (x i).toNat
+  let u := Nat.sqrt (t*k)+k
+  let M := n/64+1
+  let μ := (W:ℝ)/n
+  have hw : W ≤ n := by
+    have h := Finset.sum_le_sum (s := Finset.univ) (fun i _ => Bool.toNat_le (x i))
+    simpa [W] using h
+  have hsq : t*k ≤ u^2 := (Nat.lt_succ_sqrt' (t*k)).le.trans
+    (Nat.pow_le_pow_left (by unfold u; omega) 2)
+  obtain ⟨T,hT,hb,hgood⟩ := sampling_deviation hk ht (by unfold u; omega : 1 ≤ u)
+    (tail_radius hk ht) hsq (sampling_mean hn hw)
+  have hμ : μ = (∑ i, ((x i).toNat : ℝ)) / Fintype.card (Fin n) := by
+    simp [μ,W]
+  have h := finite_tail_binary (k:=k+1) (fun i => (x i).toNat) (fun i => Bool.toNat_le _)
+    (by decide) (Nat.succ_pos (n/64)) hμ hT (by
+      simp only [Nat.cast_add,Nat.cast_one,Nat.succ_eq_add_one,mul_one,add_assoc,one_add_one_eq_two] at hb ⊢
+      exact hb)
+  refine (Nat.mul_le_mul_left _ (Finset.sum_le_sum ?_)).trans h
+  intro w _
+  by_cases hdev : T ≤ |(∑ j, ((x (w j)).toNat:ℝ)) - (M:ℝ)*μ|
+  · rw [ite_eq_left hdev]
+    dsimp only
+    split <;> omega
+  · have hs := hgood (∑ i, (x (w i)).toNat) (by rw [Nat.cast_sum]; exact lt_of_not_ge hdev)
+    dsimp only
+    rw [ite_eq_left hs]
+    exact Nat.zero_le _
+
+end PHCC
+
+end PartTailEstimate
+
+
+/-! ## GapPoly -/
+section PartGapPoly
+
+/-!
+# Decoding linear measurements over the prime field
+
+For each possible tuple of measurements the product of equality indicators
+has degree at most B(p−1). Summing the products with the desired outputs
+as coefficients implements any decoder, including a threshold decision.
+-/
+
+namespace PHCC
+
+open Finset
+
+namespace GapPoly
+open scoped Classical
+
+variable {n d : ℕ} {K ι : Type} [CommRing K] [Fintype ι]
+
+private theorem combine (f : ι → Bits n → K) (hf : ∀ i, Deg d (f i)) (a : ι → K) :
+    Deg d (fun x => ∑ i, a i * f i x) := by
+  suffices ∀ s : Finset ι, Deg d (fun x => ∑ i ∈ s, a i * f i x) from this _
+  intro s
+  induction s using Finset.induction_on with
+  | empty => simpa using (Deg.const (n := n) (0:K)).mono (Nat.zero_le d)
+  | @insert i s hi ih =>
+    have h := (Deg.const (a i)).mul (hf i)
+    rw [zero_add] at h
+    simpa only [sum_insert hi] using h.add ih
+
+private theorem product (f : ι → Bits n → K) (hf : ∀ i, Deg d (f i)) :
+    Deg (Fintype.card ι * d) (fun x => ∏ i, f i x) := by
+  suffices ∀ s : Finset ι, Deg (s.card * d) (fun x => ∏ i ∈ s, f i x) by
+    simpa only [card_univ] using this univ
+  intro s
+  induction s using Finset.induction_on with
+  | empty => simpa using Deg.const (n := n) (1:K)
+  | @insert i s hi ih =>
+    rw [card_insert_of_notMem hi, Nat.succ_mul, Nat.add_comm]
+    simpa only [prod_insert hi] using (hf i).mul ih
+
+private theorem eq_test {p : ℕ} [Fact p.Prime] (f : Bits n → ZMod p)
+    (hf : Deg 1 f) (z : ZMod p) : Deg (p-1) (fun x => 1 - (f x - z)^(p-1)) := by
+  have h : Deg 1 (fun x => f x - z) := by
+    simpa only [sub_eq_add_neg] using hf.add ((Deg.const (-z)).mono (Nat.zero_le 1))
+  have hpow (e : ℕ) : Deg e (fun x => (f x - z)^e) := by
+    induction e with
+    | zero => simpa using Deg.const (n := n) (1 : ZMod p)
+    | succ e ih => simpa only [pow_succ] using ih.mul h
+  have hneg := (Deg.const (-1 : ZMod p)).mul (hpow (p-1))
+  rw [zero_add] at hneg
+  simpa only [neg_one_mul, sub_eq_add_neg] using
+    ((Deg.const (1:ZMod p)).mono (Nat.zero_le (p-1))).add hneg
+
+end GapPoly
+
+/-- Arbitrary postprocessing of B linear forms over the prime field. -/
+theorem gap_poly (p : ℕ) [Fact p.Prime] {n B : ℕ}
+    (a : Fin B → Fin n → ZMod p) (g : (Fin B → ZMod p) → ZMod p) :
+    Deg (B*(p-1)) (fun x : Bits n =>
+      g (fun j => ∑ i, a j i * ((x i).toNat : ZMod p))) := by
+  let L (j : Fin B) (x : Bits n) := ∑ i, a j i * ((x i).toNat : ZMod p)
+  have hL (j : Fin B) : Deg 1 (L j) :=
+    GapPoly.combine (fun i x => ((x i).toNat : ZMod p)) (fun i => Deg.var i) (a j)
+  let D (z : Fin B → ZMod p) (x : Bits n) := ∏ j, (1 - (L j x - z j)^(p-1))
+  have hD (z : Fin B → ZMod p) : Deg (B*(p-1)) (D z) := by
+    simpa only [Fintype.card_fin] using
+      GapPoly.product _ (fun j => GapPoly.eq_test (L j) (hL j) (z j))
+  have h := GapPoly.combine D hD g
+  convert h using 1
+  funext x
+  let y := fun j => L j x
+  change g y = ∑ z, g z * D z x
+  rw [sum_eq_single y]
+  · simp [D, y, ZMod.pow_card_sub_one]
+  · intro z _ hz
+    obtain ⟨j, hj⟩ := Function.ne_iff.mp hz
+    have hne : L j x - z j ≠ 0 := sub_ne_zero.mpr (Ne.symm hj)
+    have hd : D z x = 0 := by
+      unfold D
+      apply prod_eq_zero (mem_univ j)
+      rw [ZMod.pow_card_sub_one_eq_one hne, sub_self]
+    rw [hd, mul_zero]
+  · exact fun h => (h (mem_univ _)).elim
+
+end PHCC
+
+end PartGapPoly
+
+
+/-! ## GapTest -/
+section PartGapTest
+
+/-!
+# A one-sided guard for a short Hamming-weight tail
+
+Each coordinate chooses a bucket and an independent zero-one coefficient.
+Count the buckets with nonzero sum in the prime field. A single input bit
+can change this count by at most one. To bound false acceptance we track
+two to the negative of this count, averaging one coordinate at a time.
+-/
+
+namespace PHCC
+namespace GapTest
+open Finset
+
+private abbrev Draw (B : ℕ) := Fin B × Bool
+private abbrev Seed (B n : ℕ) := Fin n → Draw B
+
+variable {n B p : ℕ} [Fact p.Prime]
+
+private def nz (a : ZMod p) : ℕ := if a = 0 then 0 else 1
+
+private def occupied (v : Fin B → ZMod p) : ℕ := ∑ j, nz (v j)
+
+private noncomputable def potential (v : Fin B → ZMod p) : ℝ := (1/2:ℝ) ^ occupied v
+
+private def coef (p : ℕ) (a : Draw B) (j : Fin B) : ZMod p :=
+  if a.1 = j then ((a.2).toNat : ZMod p) else 0
+
+private def state (p : ℕ) (w : Seed B n) (x : Bits n) (j : Fin B) : ZMod p :=
+  ∑ i, coef p (w i) j * ((x i).toNat : ZMod p)
+
+private def step (v : Fin B → ZMod p) (a : Draw B) (j : Fin B) : ZMod p :=
+  coef p a j + v j
+
+private lemma step_false (v : Fin B → ZMod p) (j : Fin B) : step v (j, false) = v := by
+  funext i
+  simp [step, coef]
+
+private lemma occupied_le (v : Fin B → ZMod p) : occupied v ≤ B := by
+  have h : ∀ i, nz (v i) ≤ 1 := by intro i; unfold nz; split <;> omega
+  simpa [occupied] using sum_le_sum (s := univ) fun i _ => h i
+
+private lemma occupied_step (v : Fin B → ZMod p) (a : Draw B) :
+    occupied (step v a) + nz (v a.1) = occupied v + nz (step v a a.1) := by
+  have h : ∑ i ∈ univ.erase a.1, nz (step v a i) = ∑ i ∈ univ.erase a.1, nz (v i) := by
+    refine sum_congr rfl fun i hi => ?_
+    have hne := (mem_erase.mp hi).1
+    simp [step, coef, Ne.symm hne]
+  unfold occupied
+  rw [← sum_erase_add _ _ (mem_univ a.1), h, ← sum_erase_add univ (fun i => nz (v i))
+    (mem_univ a.1)]
+  omega
+
+private lemma occupied_step_bounds (v : Fin B → ZMod p) (a : Draw B) :
+    occupied (step v a) ≤ occupied v + 1 ∧ occupied v ≤ occupied (step v a) + 1 := by
+  have h := occupied_step v a
+  unfold nz at h
+  split at h <;> split at h <;> omega
+
+private lemma occupied_rise (v : Fin B → ZMod p) (j : Fin B) (hz : v j = 0) :
+    occupied (step v (j,true)) = occupied v + 1 := by
+  have h := occupied_step v (j,true)
+  have h1 : step v (j,true) j = 1 := by simp [step, coef, hz]
+  simpa only [hz, h1, nz, ite_true, one_ne_zero, ite_false, add_zero] using h
+
+private lemma potential_pair (v : Fin B → ZMod p) (j : Fin B) :
+    ∑ c : Bool, potential (step v (j,c)) ≤
+      (3/2 + (3/2:ℝ) * nz (v j)) * potential v := by
+  rw [Fintype.sum_bool, step_false]
+  by_cases h : v j = 0
+  · unfold potential
+    rw [occupied_rise v j h, pow_succ]
+    simp only [nz,h,ite_true,Nat.cast_zero]
+    linarith
+  · have hle := (occupied_step_bounds v (j,true)).2
+    have hpow := pow_le_pow_of_le_one (by norm_num : (0:ℝ) ≤ 1/2) (by norm_num) hle
+    rw [pow_succ] at hpow
+    unfold potential
+    simp only [nz,ite_eq_right h,Nat.cast_one]
+    linarith
+
+/-- Drift below the cutoff, and a uniform additive bound above it. -/
+private lemma potential_step (v : Fin B → ZMod p) {r : ℕ} (hr : 8*r ≤ B) :
+    (∑ a : Draw B, potential (step v a)) ≤
+      (Fintype.card (Draw B) : ℝ) * ((7/8) * potential v + 2 * (1/2:ℝ)^r) := by
+  rw [Fintype.sum_prod_type]
+  refine (sum_le_sum (fun j _ => potential_pair v j)).trans ?_
+  have hsum : ∑ j, (3/2 + (3/2:ℝ) * nz (v j)) * potential v =
+      (B * (3/2:ℝ) + 3/2 * (occupied v : ℝ)) * potential v := by
+    rw [← sum_mul, sum_add_distrib, ← mul_sum, sum_const, card_univ, Fintype.card_fin,
+      nsmul_eq_mul, occupied, Nat.cast_sum]
+  rw [hsum]
+  simp only [Draw, Fintype.card_prod, Fintype.card_fin, Fintype.card_bool,
+    Nat.cast_mul, Nat.cast_ofNat]
+  have hpot : 0 ≤ potential v := by unfold potential; positivity
+  have hB : 0 ≤ (B:ℝ) := Nat.cast_nonneg _
+  have ht : 0 ≤ (1/2:ℝ)^r := by positivity
+  by_cases h : occupied v ≤ r
+  · have hle : 8 * (occupied v : ℝ) ≤ B := by exact_mod_cast (show 8*occupied v ≤ B by omega)
+    linarith only [mul_le_mul_of_nonneg_right hle hpot,
+      mul_nonneg hB hpot, mul_nonneg hB ht]
+  · have hle : (occupied v : ℝ) ≤ B := by exact_mod_cast occupied_le v
+    have hsmall : potential v ≤ (1/2:ℝ)^r :=
+      pow_le_pow_of_le_one (by norm_num) (by norm_num) (by omega : r ≤ occupied v)
+    linarith only [mul_le_mul_of_nonneg_right hle hpot, mul_le_mul_of_nonneg_left hsmall hB,
+      mul_nonneg hB hpot, mul_nonneg hB ht]
+
+private abbrev cons (a : Draw B) (w : Seed B n) : Seed B (n+1) :=
+  Fin.cons (α := fun _ => Draw B) a w
+
+private lemma seed_sum (g : Seed B (n+1) → ℝ) :
+    ∑ w, g w = ∑ w : Seed B n, ∑ a : Draw B, g (cons a w) := by
+  rw [← (Fin.consEquiv (n := n) (fun _ => Draw B)).sum_comp g,
+    Fintype.sum_prod_type, sum_comm]
+  rfl
+
+private lemma seed_card :
+    (Fintype.card (Seed B (n+1)) : ℝ) =
+      (Fintype.card (Draw B) : ℝ) * Fintype.card (Seed B n) := by
+  simp only [Seed, Fintype.card_fun, Fintype.card_fin, Nat.pow_succ', Nat.cast_mul]
+
+private lemma state_cons (p : ℕ) [Fact p.Prime] (a : Draw B) (w : Seed B n) (x : Bits (n+1)) :
+    state p (cons a w) x =
+      if x 0 then step (state p w (fun i => x i.succ)) a
+      else state p w (fun i => x i.succ) := by
+  funext j
+  unfold state
+  rw [Fin.sum_univ_succ]
+  cases hx : x 0 <;> simp [cons, step]
+
+private lemma occupancy_bound (p : ℕ) [Fact p.Prime] (x : Bits n) (w : Seed B n) :
+    occupied (state p w x) ≤ ∑ i, (x i).toNat := by
+  induction n with
+  | zero => simp [state, occupied, nz]
+  | succ n ih =>
+    obtain ⟨⟨a,w'⟩,rfl⟩ := (Fin.consEquiv (n := n) (fun _ => Draw B)).surjective w
+    change occupied (state p (cons a w') x) ≤ _
+    rw [state_cons, Fin.sum_univ_succ]
+    have h := ih (fun i => x i.succ) w'
+    cases hx : x 0 with
+    | false => simpa using h
+    | true =>
+      have hle := (occupied_step_bounds (state p w' (fun i => x i.succ)) a).1
+      simp only [ite_true, Bool.toNat_true]
+      omega
+
+/-- Unnormalized first moment over the full finite random seed. -/
+private lemma potential_sum (p : ℕ) [Fact p.Prime] {r : ℕ} (hr : 8*r ≤ B) (x : Bits n) :
+    (∑ w : Seed B n, potential (state p w x)) ≤
+      (Fintype.card (Seed B n) : ℝ) *
+        ((7/8:ℝ)^(∑ i, (x i).toNat) + 16 * (1/2:ℝ)^r) := by
+  induction n with
+  | zero =>
+    simp [state, potential, occupied, nz, Seed]
+  | succ n ih =>
+    rw [seed_sum, seed_card, Fin.sum_univ_succ, mul_assoc]
+    have hh := ih (fun i => x i.succ)
+    cases hx : x 0 with
+    | false =>
+      simp only [state_cons, hx, Bool.false_eq_true, ite_false, Bool.toNat_false,
+        zero_add, sum_const, card_univ, nsmul_eq_mul, ← mul_sum]
+      exact mul_le_mul_of_nonneg_left hh (by positivity)
+    | true =>
+      simp only [state_cons, hx, ite_true, Bool.toNat_true]
+      refine (sum_le_sum (fun w _ => potential_step (state p w (fun i => x i.succ)) hr)).trans ?_
+      rw [← mul_sum]
+      refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+      rw [sum_add_distrib, ← mul_sum, sum_const, card_univ, nsmul_eq_mul, pow_add, pow_one]
+      linarith only [hh]
+
+private lemma decay (q N : ℕ) (hq : 1 ≤ q) (hN : 64*q ≤ N) :
+    (7/8:ℝ)^N + 16 * (1/2:ℝ)^(8*q) ≤ (1/2:ℝ)^q := by
+  have h₁ : (7/8:ℝ)^N ≤ (1/2:ℝ)^(8*q) := by
+    refine (pow_le_pow_of_le_one (by norm_num : (0:ℝ) ≤ 7/8) (by norm_num)
+      (by omega : 8*(8*q) ≤ N)).trans ?_
+    rw [pow_mul]
+    exact pow_le_pow_left₀ (by positivity) (by norm_num) _
+  have h₂ : (1/2:ℝ)^(8*q) ≤ (1/2:ℝ)^(q+7) :=
+    pow_le_pow_of_le_one (by norm_num) (by norm_num) (by omega)
+  rw [pow_add] at h₂
+  linarith only [h₁, h₂, show 0 ≤ (1/2:ℝ)^q by positivity]
+
+private lemma few_nonzero (p : ℕ) [Fact p.Prime] {t k : ℕ} (ht : 1 ≤ t) (x : Bits n)
+    (hx : 64*(t+k) ≤ ∑ i, (x i).toNat) :
+    2^k * (∑ w : Seed (64*(t+k)) n, if occupied (state p w x) < t then 1 else 0)
+      ≤ Fintype.card (Seed (64*(t+k)) n) := by
+  let B := 64*(t+k)
+  let bad (w : Seed B n) : ℕ := if occupied (state p w x) < t then 1 else 0
+  let N := Fintype.card (Seed B n)
+  have hp : (1/2:ℝ)^t * ↑(∑ w, bad w) ≤ (N:ℝ) * (1/2:ℝ)^(t+k) := by
+    have h₁ := potential_sum p (B := B) (by unfold B; omega : 8*(8*(t+k)) ≤ B) x
+    have h₂ := mul_le_mul_of_nonneg_left (decay (t+k) _ (by omega) hx)
+      (Nat.cast_nonneg (α := ℝ) N)
+    refine le_trans ?_ (h₁.trans h₂)
+    rw [Nat.cast_sum, mul_sum]
+    refine sum_le_sum fun w _ => ?_
+    unfold bad
+    split
+    · rename_i h
+      rw [Nat.cast_one, mul_one]
+      exact pow_le_pow_of_le_one (by norm_num) (by norm_num) h.le
+    · rw [Nat.cast_zero, mul_zero]
+      unfold potential
+      positivity
+  have heq : (1/2:ℝ)^(t+k) * 2^k = (1/2:ℝ)^t := by
+    rw [pow_add, mul_assoc, ← mul_pow]
+    norm_num
+  have hfinal : (2:ℝ)^k * ↑(∑ w, bad w) ≤ N := by
+    apply (mul_le_mul_iff_right₀ (by positivity : 0 < (1/2:ℝ)^(t+k))).mp
+    rw [← mul_assoc, heq, mul_comm _ (N:ℝ)]
+    exact hp
+  change 2^k * (∑ w, bad w) ≤ N
+  exact_mod_cast hfinal
+
+end GapTest
+
+open GapTest in
+/-- The guard always accepts weights below t and rejects weights at least
+64(t+k) with pointwise failure probability at most 2^(-k). -/
+theorem tail_guard (p : ℕ) [Fact p.Prime] (n t k : ℕ) (ht : 1 ≤ t) (hk : 1 ≤ k) :
+    ∃ (Ω : Type) (_ : Fintype Ω) (_ : Nonempty Ω) (P : Ω → Bits n → ZMod p),
+      (∀ w, Deg (64*p^2*(t+k)) (P w)) ∧
+      (∀ x : Bits n, (∑ i, (x i).toNat) < t → ∀ w, P w x = 1) ∧
+      ∀ x : Bits n, 64*(t+k) ≤ (∑ i, (x i).toNat) →
+        2^k * (∑ w, if P w x = 0 then 0 else 1) ≤ Fintype.card Ω := by
+  let B := 64*(t+k)
+  have hB : 0 < B := Nat.mul_pos (by decide) (Nat.add_pos_right t hk)
+  let : NeZero B := ⟨hB.ne'⟩
+  let g (v : Fin B → ZMod p) : ZMod p := if occupied v < t then 1 else 0
+  let P (w : Seed B n) (x : Bits n) := g (state p w x)
+  refine ⟨Seed B n, inferInstance, inferInstance, P, ?_, ?_, ?_⟩
+  · intro w
+    refine Deg.mono ?_ (gap_poly p (fun j i => coef p (w i) j) g)
+    have hpow : p-1 ≤ p^2 := (Nat.sub_le p 1).trans (Nat.le_self_pow (by decide) p)
+    exact (Nat.mul_le_mul_left B hpow).trans (by unfold B; rw [Nat.mul_right_comm])
+  · intro x hx w
+    exact ite_eq_left ((occupancy_bound p x w).trans_lt hx)
+  · intro x hx
+    refine le_trans (Nat.mul_le_mul_left _ (Finset.sum_le_sum ?_)) (few_nonzero p ht x hx)
+    intro w _
+    by_cases h : occupied (state p w x) < t <;> simp [P, g, h]
+
+end PHCC
+
+end PartGapTest
+
+
+/-! ## TailDegree -/
+section PartTailDegree
+
+/-!
+# Simultaneous low-weight indicators
+
+On each input a single finite random seed computes all indicators of the
+weights below t, with error at most 2^(-k). The degree bound is independent
+of the ambient number of variables.
+
+For a large cutoff, sample n/64 + 1 positions with replacement and recurse
+with cutoff t/16. An exact residue and the scaled sample count identify
+the integer count near the lower tail. At high weight the sample rejects
+every candidate. For a small cutoff a polynomial gap test suffices in
+place of sampling.
+-/
+namespace PHCC
+namespace TailDegree
+
+open Finset
+variable {p n k t d : ℕ}
+
+private abbrev wt (x : Bits n) := ∑ i, (x i).toNat
+private abbrev Good (P : ℕ → Bits n → ZMod p) (x : Bits n) (t : ℕ) :=
+  ∀ j : Fin t, P j.val x = if wt x = j.val then 1 else 0
+
+private abbrev Solution (p n t k d : ℕ) :=
+  ∃ (Ω : Type) (_ : Fintype Ω) (_ : Nonempty Ω) (P : Ω → ℕ → Bits n → ZMod p),
+    (∀ w j, Deg d (P w j)) ∧
+    ∀ x, 2^k * (∑ w, if Good (P w) x t then 0 else 1) ≤ Fintype.card Ω
+
+private def cost (p t k : ℕ) := 1000000000*p^2*(Nat.sqrt (t*k)+k)
+
+private theorem near_equal {a b q r c : ℕ} (hq : 2*r < q)
+    (ha : a ≤ c+r) (ha' : c ≤ a+r) (hb : b ≤ c+r) (hb' : c ≤ b+r)
+    (he : a % q = b % q) : a = b := by
+  rcases lt_trichotomy a b with h|h|h
+  · have hd := (Nat.modEq_iff_dvd' h.le).mp he
+    have hl := Nat.le_of_dvd (by omega : 0 < b-a) hd
+    omega
+  · exact h
+  · have hd := (Nat.modEq_iff_dvd' h.le).mp he.symm
+    have hl := Nat.le_of_dvd (by omega : 0 < a-b) hd
+    omega
+
+private abbrev Accurate (v r w t : ℕ) :=
+  (w ≤ 2*t ∧ w ≤ 64*v+r ∧ 64*v ≤ w+r) ∨ (t ≤ w ∧ t+r ≤ 64*v)
+
+/-- The sample count v selects an interval about 64v. An exact residue
+in this interval pins down the weight, provided the proposed j is small. -/
+private theorem decode {v w j q r : ℕ} (ht : 128 ≤ t) (hr : 4*r ≤ t)
+    (hq : 2*r < q) (hj : j < t) (h : Accurate v r w t) :
+    (w % q = j % q ∧ v < t/16 ∧ j ≤ 64*v+r ∧ 64*v ≤ j+r) ↔ w = j := by
+  rcases h with ⟨_, h₁, h₂⟩ | ⟨_, _⟩
+  · constructor
+    · rintro ⟨he, _, h₃, h₄⟩
+      exact near_equal hq h₁ h₂ h₃ h₄ he
+    · rintro rfl
+      exact ⟨rfl, by omega, h₁, h₂⟩
+  · omega
+
+private abbrev Window (r j i : ℕ) := j ≤ 64*i+r ∧ 64*i ≤ j+r
+
+/-- The sum over the selected window is a linear operation on the
+truncated indicators from the smaller instance. -/
+private theorem sum_in_window (P : ℕ → Bits n → ZMod p) (x : Bits n)
+    (h : Good P x t) (r j : ℕ) :
+    (∑ i : Fin t, if Window r j i.val then P i.val x else 0) =
+      if wt x < t ∧ Window r j (wt x) then 1 else 0 := by
+  by_cases hx : wt x < t
+  · let i₀ : Fin t := ⟨_,hx⟩
+    rw [sum_eq_single_of_mem i₀ (mem_univ _), h i₀]
+    · simp [i₀, hx]
+    · intro i _ hi
+      have hne : wt x ≠ i.val := fun he => hi (Fin.ext he.symm)
+      simp [h i, hne]
+  · rw [sum_eq_zero]
+    · simp [hx]
+    · intro i _
+      have hne : wt x ≠ i.val := by omega
+      simp [h i, hne]
+
+private def refineCount {m : ℕ} (t r a : ℕ) (P : ℕ → Bits m → ZMod p)
+    (e : Fin m → Fin n) (j : ℕ) (x : Bits n) : ZMod p :=
+  (if wt x % p^a = j % p^a then 1 else 0) *
+    ∑ i : Fin (t/16), if Window r j i.val then P i.val (fun l => x (e l)) else 0
+
+private theorem refine_degree [Fact p.Prime] {m : ℕ} (t r a : ℕ)
+    (P : ℕ → Bits m → ZMod p) (h : ∀ i, Deg d (P i)) (e : Fin m → Fin n) (j : ℕ) :
+    Deg (p^a+d) (refineCount t r a P e j) := by
+  refine Deg.mul (deg_mod_indicator p n a j)
+    (Deg.sum (fun (i : Fin (t/16)) (x : Bits n) =>
+      if Window r j i.val then P i.val (fun l => x (e l)) else 0) ?_)
+  intro i
+  by_cases hi : Window r j i.val
+  · simpa only [ite_eq_left hi] using (h i.val).rename e
+  · simpa only [ite_eq_right hi] using
+      (Deg.mono (Nat.zero_le d) (Deg.const (n := n) (0 : ZMod p)))
+
+private theorem refine_good {m r a : ℕ} (ht : 128 ≤ t) (hr : 4*r ≤ t) (hq : 2*r < p^a)
+    (P : ℕ → Bits m → ZMod p) (e : Fin m → Fin n) (x : Bits n)
+    (he : Accurate (wt (fun i => x (e i))) r (wt x) t)
+    (hp : Good P (fun i => x (e i)) (t/16)) : Good (refineCount t r a P e) x t := by
+  intro j
+  rw [refineCount, sum_in_window P _ hp]
+  have heq := decode ht hr hq j.isLt he
+  unfold Window
+  by_cases heq' : wt x % p^a = j.val % p^a <;> simp [← heq, heq']
+
+/-- If the first seed succeeds and the second succeeds conditionally on
+the first, the output succeeds. The conditional bound is uniform. -/
+private theorem combine_errors {A B : Type} [Fintype A] [Fintype B]
+    (E : A → ℕ) (F : A → B → ℕ) (G : A × B → ℕ)
+    (hE : 2^(k+1)*(∑ i, E i) ≤ Fintype.card A)
+    (hF : ∀ i, 2^(k+1)*(∑ j, F i j) ≤ Fintype.card B)
+    (hG : ∀ i j, G (i,j) ≤ E i + F i j) :
+    2^k * (∑ w, G w) ≤ Fintype.card (A × B) := by
+  have hf := sum_le_sum (s := univ) fun i _ => hF i
+  rw [← mul_sum, sum_const, card_univ, smul_eq_mul] at hf
+  have he := Nat.mul_le_mul_left (Fintype.card B) hE
+  rw [Nat.mul_left_comm, Nat.mul_comm (Fintype.card B) (Fintype.card A)] at he
+  have hg := sum_le_sum (s := univ) fun i _ => sum_le_sum (s := univ) fun j _ => hG i j
+  simp only [sum_add_distrib, sum_const, card_univ, smul_eq_mul, ← mul_sum] at hg
+  have hx := Nat.mul_le_mul_left (2^(k+1)) hg
+  rw [Nat.mul_add] at hx
+  rw [Fintype.card_prod, Fintype.sum_prod_type]
+  rw [pow_succ', Nat.mul_assoc] at hx
+  rw [pow_succ'] at he hf
+  omega
+
+private theorem step_cost [Fact p.Prime] (hk : 1 ≤ k) (ht : 4194304*k < t)
+    {q : ℕ} (hq : q ≤ p*(2*(256*(Nat.sqrt (t*k)+k))+1)) :
+    q + cost p (t/16) (k+1) ≤ cost p t k := by
+  let B := Nat.sqrt (t*k)+k
+  have hpp : p ≤ p^2 := Nat.le_self_pow (by decide) _
+  have h₁ : q ≤ 513*p^2*B := by
+    refine hq.trans ?_
+    have h' : 2*(256*(Nat.sqrt (t*k)+k))+1 ≤ 513*B := by unfold B; omega
+    exact (Nat.mul_le_mul hpp h').trans (by ring_nf; exact le_rfl)
+  have h₂ := Nat.mul_le_mul_left (1000000000*p^2) (tail_shrink hk ht)
+  unfold cost
+  unfold B at h₁
+  nlinarith only [h₁, h₂, Nat.zero_le (p^2*(Nat.sqrt (t*k)+k))]
+
+private theorem base_cost [Fact p.Prime] (hk : 1 ≤ k) (ht : t ≤ 4194304*k)
+    {q : ℕ} (hq : q ≤ p*(64*(t+1+k)+1)) :
+    q + 64*p^2*(t+1+k) ≤ cost p t k := by
+  have hpp : p ≤ p^2 := Nat.le_self_pow (by decide) _
+  have h₁ := hq.trans (Nat.mul_le_mul_right _ hpp)
+  have h₂ := Nat.mul_le_mul_left (p^2) (by omega : t+1+k ≤ 4194306*k)
+  have h₃ := Nat.mul_le_mul_left (p^2) hk
+  unfold cost
+  nlinarith only [h₁, h₂, h₃, Nat.zero_le (p^2*Nat.sqrt (t*k)), Nat.zero_le (p^2*k)]
+
+private theorem zero_length (p t k : ℕ) : Solution p 0 t k (cost p t k) := by
+  refine ⟨Unit, inferInstance, inferInstance, fun _ j _ => if 0 = j then 1 else 0,
+    fun _ j => Deg.mono (Nat.zero_le _) (Deg.const _), ?_⟩
+  intro x
+  have h : wt x = 0 := by simp [wt]
+  simp [Good, h]
+
+private theorem step [Fact p.Prime] (hn : 0 < n) (hk : 1 ≤ k) (ht : 4194304*k < t)
+    (ih : Solution p (n/64+1) (t/16) (k+1) (cost p (t/16) (k+1))) :
+    Solution p n t k (cost p t k) := by
+  let r := 256*(Nat.sqrt (t*k)+k)
+  have hr : 4*r ≤ t := by unfold r; have := tail_radius hk ht; omega
+  obtain ⟨a,hq,hq'⟩ := prime_cover p (2*r) Fact.out
+  obtain ⟨Ω,hΩ,hne,P,hP,herr⟩ := ih
+  let M := n/64+1
+  let A := Fin M → Fin n
+  let _ : Nonempty (Fin n) := Fin.pos_iff_nonempty.mp hn
+  let Q := fun w : A × Ω => refineCount t r a (P w.2) w.1
+  refine ⟨A × Ω, inferInstance, inferInstance, Q, ?_, ?_⟩
+  · intro w j
+    exact Deg.mono (step_cost hk ht hq') (refine_degree _ _ _ _ (hP w.2) _ _)
+  · intro x
+    let sample := fun (e : A) (i : Fin M) => x (e i)
+    let E := fun e : A => if Accurate (wt (sample e)) r (wt x) t then 0 else 1
+    let B := fun (e : A) w => if Good (P w) (sample e) (t/16) then 0 else 1
+    have hE : 2^(k+1)*(∑ e, E e) ≤ Fintype.card A := tail_estimate hn hk ht x
+    refine combine_errors E B (fun w => if Good (Q w) x t then 0 else 1) hE
+      (fun i => herr (sample i)) ?_
+    intro e w
+    by_cases he : Accurate (wt (sample e)) r (wt x) t
+    · by_cases he' : Good (P w) (sample e) (t/16)
+      · have hg : Good (Q (e,w)) x t := refine_good (by omega) hr hq _ e x he he'
+        rw [ite_eq_left hg]
+        exact Nat.zero_le _
+      · unfold B
+        rw [ite_eq_right he']
+        split <;> omega
+    · unfold E
+      rw [ite_eq_right he]
+      split <;> omega
+
+private theorem base [Fact p.Prime] (n : ℕ) (hk : 1 ≤ k) (ht : t ≤ 4194304*k) :
+    Solution p n t k (cost p t k) := by
+  let m := 64*(t+1+k)
+  obtain ⟨a,hq,hq'⟩ := prime_cover p m Fact.out
+  obtain ⟨Ω,hΩ,hne,P,hP,haccept,hreject⟩ := tail_guard p n (t+1) k (by omega) hk
+  let Q := fun (w : Ω) (j : ℕ) (x : Bits n) =>
+    (if wt x % p^a = j % p^a then 1 else 0) * P w x
+  refine ⟨Ω,hΩ,hne,Q,?_,?_⟩
+  · intro w j
+    exact Deg.mono (base_cost hk ht hq') (Deg.mul (deg_mod_indicator p n a j) (hP w))
+  · intro x
+    have htm : t < m := by unfold m; omega
+    by_cases hm : wt x < m
+    · have good (w : Ω) : Good (Q w) x t := by
+        intro j
+        unfold Q
+        rw [Nat.mod_eq_of_lt (by omega : wt x < p^a),
+          Nat.mod_eq_of_lt (by omega : j.val < p^a)]
+        by_cases hj : wt x = j.val
+        · simp [hj, haccept x (show wt x < t+1 by omega) w]
+        · simp [hj]
+      simp only [ite_eq_left (good _), sum_const_zero, mul_zero, Nat.zero_le]
+    · refine (Nat.mul_le_mul_left _ (sum_le_sum ?_)).trans
+        (hreject x (show m ≤ wt x by omega))
+      intro w _
+      by_cases hw : P w x = 0
+      · have hgood : Good (Q w) x t := by
+          intro j
+          have hne : wt x ≠ j.val := by omega
+          simp [Q, hw, hne]
+        rw [ite_eq_left hgood]
+        exact Nat.zero_le _
+      · rw [ite_eq_right hw]
+        split <;> omega
+
+private theorem solve (p : ℕ) [Fact p.Prime] (n t k : ℕ) (hk : 1 ≤ k) :
+    Solution p n t k (cost p t k) := by
+  by_cases hn : n = 0
+  · subst n
+    exact zero_length _ _ _
+  by_cases ht : t ≤ 4194304*k
+  · exact base n hk ht
+  · exact step (by omega) hk (by omega) (solve p (n/64+1) (t/16) (k+1) (by omega))
+termination_by t
+decreasing_by omega
+
+end TailDegree
+
+/-- Uniform finite random polynomials computing all weight indicators below
+t simultaneously. The integer square root is rounded down. -/
+theorem tail_degree (p : ℕ) [Fact p.Prime] :
+    ∃ C : ℕ, ∀ (n t k : ℕ), 1 ≤ k →
+      ∃ (Ω : Type) (_ : Fintype Ω) (_ : Nonempty Ω) (P : Ω → ℕ → Bits n → ZMod p),
+        (∀ w j, Deg (C*(Nat.sqrt (t*k)+k)) (P w j)) ∧
+        ∀ x, 2^k * (∑ w, if ∀ j : Fin t, P w j.val x =
+          (if (∑ i, (x i).toNat) = j.val then 1 else 0) then 0 else 1) ≤ Fintype.card Ω :=
+  ⟨1000000000*p^2, TailDegree.solve p⟩
+
+end PHCC
+
+end PartTailDegree
+
+
+/-! ## AssembleDegree -/
+section PartAssembleDegree
+
+/-!
+# Probabilistic degree from a central prime-power period
+
+Use exact residue indicators for the periodic part. Correct the two tails
+using the same random seed on the input and its complement. In an overlap,
+only the lower tail supplies the correction. This convention covers an
+empty middle interval as well as a trim of zero.
+-/
+
+namespace PHCC
+
+open Finset
+
+/-- Finite uniform pointwise probabilistic degree, with error at most 2^(-k). -/
+def PDegreeAt (p : ℕ) [Fact p.Prime] {n : ℕ} (d k : ℕ) (f : Bits n → Bool) : Prop :=
+  ∃ (Ω : Type) (_ : Fintype Ω) (_ : Nonempty Ω) (P : Ω → Bits n → ZMod p),
+    (∀ w, Deg d (P w)) ∧
+    ∀ x, 2^k * (∑ w, if P w x = ((f x).toNat : ZMod p) then 0 else 1) ≤ Fintype.card Ω
+
+theorem PDegreeAt.mono {p n d k d' k' : ℕ} [Fact p.Prime] {f : Bits n → Bool}
+    (h : PDegreeAt p d k f) (hd : d ≤ d') (hk : k' ≤ k) : PDegreeAt p d' k' f := by
+  obtain ⟨Ω,hΩ,hne,P,hP,he⟩ := h
+  exact ⟨Ω,hΩ,hne,P,fun w => Deg.mono hd (hP w),
+    fun x => (Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) hk)).trans (he x)⟩
+
+/-- Restriction to a single residue class divides the period by the stride. -/
+theorem Central.stride {F : ℕ → Bool} {n t s q r : ℕ}
+    (h : Central F n t (s*q)) (hr : r < s) (hs : 0 < s) (ht : 0 < t) :
+    Central (fun w => F (r+s*w)) ((n-r)/s) t q := by
+  intro j hj hj'
+  have ha := (Nat.le_div_iff_mul_le hs).mp hj'
+  rw [Nat.mul_comm, Nat.mul_add, Nat.mul_add] at ha
+  have hb : t ≤ s*t := Nat.le_mul_of_pos_left t hs
+  have hc : j ≤ s*j := Nat.le_mul_of_pos_left j (Nat.zero_lt_of_lt hr)
+  dsimp only
+  rw [Nat.mul_add, ← Nat.add_assoc]
+  exact h (r+s*j) (by omega) (by omega)
+
+/-- Substituting the complement of every input preserves the degree bound. -/
+theorem Deg.complement {n d : ℕ} {K : Type} [CommRing K] {f : Bits n → K}
+    (h : Deg d f) : Deg d (fun x : Bits n => f (fun i => !(x i))) := by
+  induction h with
+  | const c => exact Deg.const c
+  | var i =>
+    have hl := Deg.mul (Deg.const (-1:K)) (Deg.var i)
+    rw [zero_add] at hl
+    convert Deg.add (Deg.mono (Nat.zero_le 1) (Deg.const (1:K))) hl using 1
+    funext x
+    cases hi : x i <;> simp [hi]
+  | add _ _ h₁ h₂ => exact Deg.add h₁ h₂
+  | mul _ _ h₁ h₂ => exact Deg.mul h₁ h₂
+  | mono h _ ih => exact Deg.mono h ih
+
+namespace AssembleDegree
+
+variable {n t q d p : ℕ}
+
+private abbrev wt (x : Bits n) := ∑ i, (x i).toNat
+private abbrev flip (x : Bits n) : Bits n := fun i => !(x i)
+
+private lemma wt_flip (x : Bits n) : wt x + wt (flip x) = n := by
+  have hb (b : Bool) : b.toNat + (!b).toNat = 1 := by cases b <;> rfl
+  simp only [wt, flip, ← sum_add_distrib, hb, sum_const, card_univ, Fintype.card_fin,
+    smul_eq_mul, mul_one]
+
+private lemma central_forward {F : ℕ → Bool} (hc : Central F n t q)
+    {i j : ℕ} (hi : t ≤ i) (hj : j+t ≤ n) (hle : i ≤ j)
+    (hm : i ≡ j [MOD q]) : F i = F j := by
+  obtain ⟨u,hu⟩ := (Nat.modEq_iff_dvd' hle).mp hm
+  have he : j = i + q*u := by omega
+  rw [he] at hj ⊢
+  clear hu he hm hle
+  induction u with
+  | zero => simp
+  | succ u ih =>
+    rw [Nat.mul_succ, ← add_assoc] at hj ⊢
+    exact (ih (by omega)).trans (hc _ (by omega) hj)
+
+/-- Choose one value per residue, including residues absent from the middle. -/
+private lemma table {F : ℕ → Bool} (hc : Central F n t q) :
+    ∃ H : ℕ → Bool, ∀ i, t ≤ i → i+t ≤ n → F i = H (i%q) := by
+  classical
+  refine ⟨fun r => decide (∃ j, t ≤ j ∧ j+t ≤ n ∧ j%q = r ∧ F j = true), ?_⟩
+  intro i hi hi'
+  apply Bool.eq_iff_iff.mpr
+  rw [decide_eq_true_eq]
+  constructor
+  · exact fun h => ⟨i,hi,hi',rfl,h⟩
+  · rintro ⟨j,hj,hj',he,hF⟩
+    apply Eq.trans _ hF
+    rcases le_total i j with hij | hji
+    · exact central_forward hc hi hj' hij he.symm
+    · exact (central_forward hc hj hi' hji he).symm
+
+private def combine (t : ℕ) (L : ℕ → ZMod p) (P : ℕ → Bits n → ZMod p)
+    (x : Bits n) : ZMod p := ∑ j : Fin t, L j.val * P j.val x
+
+private lemma combine_deg (t : ℕ) (L : ℕ → ZMod p) (P : ℕ → Bits n → ZMod p)
+    (hp : ∀ j, Deg d (P j)) : Deg d (combine t L P) := by
+  apply Deg.sum (fun j : Fin t => fun x => L j.val * P j.val x)
+  intro j
+  simpa only [zero_add] using Deg.mul (Deg.const (L j.val)) (hp j.val)
+
+private lemma combine_eval (t i : ℕ) (L : ℕ → ZMod p) (P : ℕ → Bits n → ZMod p)
+    (x : Bits n) (h : ∀ j : Fin t, P j.val x = if i = j.val then 1 else 0) :
+    combine t L P x = if i < t then L i else 0 := by
+  unfold combine
+  by_cases hi : i < t
+  · let j₀ : Fin t := ⟨i, hi⟩
+    rw [sum_eq_single_of_mem j₀ (mem_univ _), h j₀]
+    · simp [j₀, hi]
+    · intro j _ hj
+      have hne : i ≠ j.val := fun he => hj (Fin.ext he.symm)
+      simp [h j, hne]
+  · rw [sum_eq_zero]
+    · simp [hi]
+    · intro j _
+      have hne : i ≠ j.val := by omega
+      simp [h j, hne]
+
+private lemma periodic_deg (p : ℕ) [Fact p.Prime] (n a : ℕ) (H : ℕ → ZMod p) :
+    Deg (p^a) (fun x : Bits n => H (wt x % p^a)) := by
+  let P (j : ℕ) (x : Bits n) : ZMod p := if wt x % p^a = j % p^a then 1 else 0
+  have h := combine_deg (p^a) H P (fun j => deg_mod_indicator p n a j)
+  convert h using 1
+  funext x
+  have hlt := Nat.mod_lt (wt x) (pow_pos (Fact.out : Nat.Prime p).pos a)
+  rw [combine_eval (p^a) (wt x % p^a) H P x, ite_eq_left hlt]
+  intro j
+  unfold P
+  rw [Nat.mod_eq_of_lt j.isLt]
+
+private lemma budget {k : ℕ} (hk : 1 ≤ k) (C t q : ℕ) :
+    q + C * (Nat.sqrt (t*(k+2)) + (k+2)) ≤
+      (5*C+1) * (Nat.sqrt (t*k) + k + q) := by
+  have hs : Nat.sqrt (t*(k+2)) ≤ 2*(Nat.sqrt (t*k)+1) := by
+    apply (Nat.pow_le_pow_iff_left (by decide : (2:ℕ) ≠ 0)).mp
+    have hu := Nat.lt_succ_sqrt (t*k)
+    simp only [Nat.succ_eq_add_one] at hu
+    nlinarith only [hu, Nat.sqrt_le (t*(k+2)), Nat.mul_le_mul_left t hk, Nat.zero_le t]
+  have hmul := Nat.mul_le_mul_left C (by omega :
+    Nat.sqrt (t*(k+2)) + (k+2) ≤ 5*(Nat.sqrt (t*k) + k + q))
+  nlinarith only [hmul, Nat.zero_le (Nat.sqrt (t*k)), Nat.zero_le k]
+
+private abbrev Good (t : ℕ) (P : ℕ → Bits n → ZMod p) (x : Bits n) :=
+  ∀ j : Fin t, P j.val x = if wt x = j.val then 1 else 0
+
+/-- The lower tail wins any overlap. This makes the two corrections
+disjoint even if the middle contains no weights at all. -/
+private lemma assemble {Ω : Type} [Fintype Ω] [Nonempty Ω] [Fact p.Prime]
+    (a k : ℕ) (F : ℕ → Bool) (hc : Central F n t (p^a))
+    (P : Ω → ℕ → Bits n → ZMod p) (hP : ∀ w j, Deg d (P w j))
+    (he : ∀ x, 2^(k+2) * (∑ w, if Good t (P w) x then 0 else 1) ≤ Fintype.card Ω) :
+    PDegreeAt p (p^a + d) (k+1) (fun x : Bits n => F (wt x)) := by
+  obtain ⟨H, hH⟩ := table hc
+  let M (i : ℕ) : ZMod p := ((H i).toNat : ZMod p)
+  let L (i : ℕ) : ZMod p := ((F i).toNat : ZMod p) - M (i % p^a)
+  let R (i : ℕ) : ZMod p := if t ≤ n-i then L (n-i) else 0
+  let Q (w : Ω) (x : Bits n) : ZMod p := M (wt x % p^a) +
+    (combine t L (P w) x + combine t R (P w) (flip x))
+  have correct (x : Bits n) (w : Ω) (hl : Good t (P w) x) (hr : Good t (P w) (flip x)) :
+      Q w x = ((F (wt x)).toNat : ZMod p) := by
+    unfold Q
+    rw [combine_eval t (wt x) _ _ _ hl, combine_eval t (wt (flip x)) _ _ _ hr]
+    have hsum := wt_flip x
+    have hz : n - wt (flip x) = wt x := by omega
+    by_cases hleft : wt x < t
+    · have hR : R (wt (flip x)) = 0 := by simp [R,hz,not_le.mpr hleft]
+      simp only [ite_eq_left hleft,hR,ite_self,add_zero,L]
+      ring
+    · by_cases hright : wt (flip x) < t
+      · simp only [ite_eq_right hleft, ite_eq_left hright, zero_add, R, hz,
+          ite_eq_left (not_lt.mp hleft), L]
+        ring
+      · simp only [ite_eq_right hleft, ite_eq_right hright, add_zero]
+        rw [hH (wt x) (by omega) (by omega)]
+  refine ⟨Ω,inferInstance,inferInstance,Q,?_,?_⟩
+  · intro w
+    have hl := combine_deg t L (P w) (hP w)
+    have hr := (combine_deg t R (P w) (hP w)).complement
+    exact Deg.add (Deg.mono (Nat.le_add_right _ _) (periodic_deg p n a M))
+      (Deg.mono (Nat.le_add_left _ _) (Deg.add hl hr))
+  · intro x
+    let bad (z : Bits n) (w : Ω) : ℕ := if Good t (P w) z then 0 else 1
+    have h₁ : 2^(k+2) * (∑ w, bad x w) ≤ Fintype.card Ω := he x
+    have h₂ : 2^(k+2) * (∑ w, bad (flip x) w) ≤ Fintype.card Ω := he (flip x)
+    refine le_trans (b := 2^(k+1) * ∑ w, (bad x w + bad (flip x) w)) ?_ ?_
+    · refine Nat.mul_le_mul_left _ (sum_le_sum fun w _ => ?_)
+      by_cases hl : Good t (P w) x
+      · by_cases hr : Good t (P w) (flip x)
+        · rw [ite_eq_left (correct x w hl hr)]
+          exact Nat.zero_le _
+        · unfold bad
+          rw [ite_eq_right hr]
+          split <;> omega
+      · unfold bad
+        rw [ite_eq_right hl]
+        split <;> omega
+    · rw [sum_add_distrib, mul_add]
+      rw [pow_succ, mul_comm _ 2, mul_assoc] at h₁ h₂
+      omega
+
+end AssembleDegree
+
+/-- A prime-power period on the trimmed interval gives a pointwise
+probabilistic degree bound independent of the ambient input length. -/
+theorem central_degree (p : ℕ) [Fact p.Prime] :
+    ∃ C : ℕ, ∀ (n t k a : ℕ) (F : ℕ → Bool), 1 ≤ k → Central F n t (p^a) →
+      PDegreeAt p (C*(Nat.sqrt (t*k)+k+p^a)) (k+1)
+        (fun x : Bits n => F (∑ i, (x i).toNat)) := by
+  obtain ⟨C,hC⟩ := tail_degree p
+  refine ⟨5*C+1, ?_⟩
+  intro n t k a F hk hc
+  obtain ⟨Ω,hΩ,hne,P,hP,he⟩ := hC n t (k+2) (by omega)
+  exact (AssembleDegree.assemble a k F hc P hP he).mono
+    (AssembleDegree.budget hk C t (p^a)) le_rfl
+
+end PHCC
+
+end PartAssembleDegree
+
+
+/-! ## RealAccuracy -/
+section PartRealAccuracy
+
+/-!
+# Real error parameters and dyadic accuracy
+
+The real-parameter definitions use the original rank and degree budgets.
+The rank simulation rounds log rank up and log inverse error down. The
+degree construction uses one further bit of accuracy before rounding back.
+-/
+
+namespace PHCC
+
+/-- Uniform finite-seed probabilistic rank with pointwise error at most ε.
+Each matrix has rank at most b. -/
+def PRankEps {X Y : Type} [Fintype X] [Fintype Y] (p : ℕ) [Fact p.Prime]
+    (b : ℕ) (ε : ℝ) (f : X → Y → Bool) : Prop :=
+  ∃ (Ω : Type) (_ : Fintype Ω) (_ : Nonempty Ω) (P : Ω → Matrix X Y (ZMod p)),
+    (∀ w, (P w).rank ≤ b) ∧ ∀ x y,
+      ((∑ w, if P w x y = ((f x y).toNat : ZMod p) then 0 else 1 : ℕ) : ℝ)
+        ≤ ε * Fintype.card Ω
+
+/-- Uniform finite-seed probabilistic degree with pointwise error at most ε. -/
+def PDegreeEps (p : ℕ) [Fact p.Prime] {n : ℕ} (d : ℕ) (ε : ℝ)
+    (f : Bits n → Bool) : Prop :=
+  ∃ (Ω : Type) (_ : Fintype Ω) (_ : Nonempty Ω) (P : Ω → Bits n → ZMod p),
+    (∀ w, Deg d (P w)) ∧ ∀ x,
+      ((∑ w, if P w x = ((f x).toNat : ZMod p) then 0 else 1 : ℕ) : ℝ)
+        ≤ ε * Fintype.card Ω
+
+variable {X Y : Type} [Fintype X] [Fintype Y] {p b r k n d : ℕ} [Fact p.Prime]
+    {ε : ℝ} {f : X → Y → Bool}
+
+namespace PRankEps
+
+private theorem rank_exponent (b : ℕ) :
+    ∃ r : ℕ, b ≤ 2^r ∧ (r:ℝ) ≤ 2 * Real.logb 2 (1+(b:ℝ)) := by
+  by_cases hb : b = 0
+  · subst b
+    exact ⟨0, by decide, by simp⟩
+  refine ⟨(Nat.log 2 b).succ, (Nat.lt_pow_succ_log_self (by decide) _).le, ?_⟩
+  have h₁ : (1:ℝ) ≤ Real.logb 2 (1+(b:ℝ)) := by
+    apply (Real.le_logb_iff_rpow_le (by norm_num) (by positivity)).mpr
+    rw [Real.rpow_one]
+    have hb' : (1:ℝ) ≤ b := by exact_mod_cast (Nat.pos_of_ne_zero hb)
+    linarith
+  have h₂ : (Nat.log 2 b : ℝ) ≤ Real.logb 2 (1+(b:ℝ)) := by
+    apply (Real.le_logb_iff_rpow_le (by norm_num) (by positivity)).mpr
+    rw [Real.rpow_natCast]
+    exact_mod_cast (Nat.pow_log_le_self 2 hb).trans (Nat.le_add_left b 1)
+  rw [Nat.cast_succ]
+  linarith
+
+private theorem round (h : PRankEps p b ε f) (hr : b ≤ 2^r)
+    (hε : ε ≤ 1/3) (hk : (2:ℝ)^k * ε ≤ 1) : PRankAt p r k f := by
+  obtain ⟨Ω,hΩ,hne,P,hP,he⟩ := h
+  refine ⟨Ω,hΩ,hne,P,fun w => (hP w).trans hr, ?_⟩
+  intro x y
+  let c := max 3 (2^k : ℕ)
+  have hc : (c:ℝ) * ε ≤ 1 := by
+    unfold c
+    rcases le_total 3 (2^k : ℕ) with hle | hle
+    · rw [max_eq_right hle]
+      exact_mod_cast hk
+    · rw [max_eq_left hle]
+      norm_num
+      linarith
+  have hbound : (c:ℝ) * (ε * Fintype.card Ω) ≤ Fintype.card Ω := by
+    rw [← mul_assoc]
+    exact (mul_le_mul_of_nonneg_right hc (Nat.cast_nonneg _)).trans_eq (one_mul _)
+  have he' := (mul_le_mul_of_nonneg_left (he x y) (Nat.cast_nonneg c)).trans hbound
+  exact_mod_cast he'
+
+/-- Round the logarithms in opposite directions. The rounded rank is an
+upper bound and the dyadic error still accommodates the given distribution. -/
+theorem dyadic (h : PRankEps p b ε f) (hε : 0 < ε) (hε' : ε ≤ 1/3) :
+    ∃ r k : ℕ, PRankAt p r k f ∧ 1 ≤ k ∧ 1/(2:ℝ)^(k+1) ≤ ε ∧
+      (r:ℝ) ≤ 2 * Real.logb 2 (1+(b:ℝ)) ∧ (k:ℝ) ≤ Real.logb 2 (1/ε) := by
+  obtain ⟨r,hr,hr'⟩ := rank_exponent b
+  let k := ⌊Real.logb 2 (1/ε)⌋₊
+  have h₁ : (1:ℝ) ≤ Real.logb 2 (1/ε) := by
+    apply (Real.le_logb_iff_rpow_le (by norm_num) (by positivity)).mpr
+    rw [Real.rpow_one, le_div_iff₀ hε]
+    linarith
+  have hk : (k:ℝ) ≤ Real.logb 2 (1/ε) := Nat.floor_le (by linarith)
+  have h₂ : (2:ℝ)^k * ε ≤ 1 := by
+    rw [← le_div_iff₀ hε, ← Real.rpow_natCast]
+    exact (Real.le_logb_iff_rpow_le (by norm_num) (by positivity)).mp hk
+  refine ⟨r,k,h.round hr hε' h₂,Nat.le_floor (by simpa using h₁),?_,hr',hk⟩
+  have h₃ : Real.logb 2 (1/ε) < ((k+1:ℕ):ℝ) := by
+    rw [Nat.cast_succ]
+    exact Nat.lt_floor_add_one _
+  rw [Real.logb_lt_iff_lt_rpow (by norm_num) (by positivity), Real.rpow_natCast,
+    div_lt_iff₀ hε] at h₃
+  rw [div_le_iff₀ (by positivity), mul_comm]
+  exact h₃.le
+
+theorem third (h : PRankEps p b (1/3) f) :
+    ∃ r : ℕ, PRankAt p r 1 f ∧ (r:ℝ) ≤ 2 * Real.logb 2 (1+(b:ℝ)) := by
+  obtain ⟨r,hr,hr'⟩ := rank_exponent b
+  exact ⟨r,h.round hr le_rfl (by norm_num),hr'⟩
+
+/-- At rank zero every outcome is identically zero. -/
+theorem zero (h : PRankEps p 0 ε f) (hε : ε ≤ 1/3) : ∀ x y, f x y = false := by
+  obtain ⟨Ω,hΩ,hne,P,hP,he⟩ := h
+  intro x y
+  have hz (w : Ω) : P w x y = 0 := by
+    obtain ⟨u,v,huv⟩ := rk_decompose (P w)
+    rw [huv]
+    exact Finset.sum_eq_zero (fun i _ => False.elim
+      (Nat.not_lt_zero i.val (i.isLt.trans_le (hP w))))
+  cases hf : f x y with
+  | false => rfl
+  | true =>
+    have he' := he x y
+    simp [hf, hz] at he'
+    have hc : (0:ℝ) < Fintype.card Ω := by exact_mod_cast Fintype.card_pos
+    have hlt := mul_lt_mul_of_pos_right (show ε < 1 by linarith) hc
+    linarith
+
+end PRankEps
+
+theorem PDegreeAt.of_dyadic {g : Bits n → Bool} (h : PDegreeAt p d (k+1) g)
+    (hε : 1/(2:ℝ)^(k+1) ≤ ε) : PDegreeEps p d ε g := by
+  obtain ⟨Ω,hΩ,hne,P,hP,he⟩ := h
+  refine ⟨Ω,hΩ,hne,P,hP,?_⟩
+  intro x
+  refine le_trans ?_ (mul_le_mul_of_nonneg_right hε (Nat.cast_nonneg (Fintype.card Ω)))
+  rw [div_mul_eq_mul_div, one_mul, le_div_iff₀ (by positivity), mul_comm]
+  exact_mod_cast he x
+
+end PHCC
+
+end PartRealAccuracy
+
+
+/-! ## ZeroProfile -/
+section PartZeroProfile
+
+/-!
+# Zero matrices and deterministic degree witnesses
+
+A gadget depending on both parties realizes every weight from zero to n.
+If its lift vanishes, each strided subprofile is constant. A subprofile
+starting beyond the original length has no input bits and takes the one
+value at its starting index.
+-/
+
+namespace PHCC
+
+/-- Every weight is attainable, even with Bob using just one symbol. -/
+theorem DependsOnBoth.realize_weight {X Y : Type} {g : X → Y → Bool}
+    (hg : DependsOnBoth g) {n k : ℕ} (hk : k ≤ n) :
+    ∃ (a : Fin n → X) (b : Fin n → Y), gadgetWeight g a b = k := by
+  obtain ⟨x,x',y,hxy⟩ := hg.1
+  let u : Bool → X := fun z => if g x y = z then x else x'
+  have hu : ∀ z, g (u z) y = z := by
+    intro z
+    unfold u
+    split
+    · assumption
+    · rename_i hne
+      exact (show ∀ v w z : Bool, v ≠ w → v ≠ z → w = z from by decide) _ _ _ hxy hne
+  let e : (Fin k ⊕ Fin (n-k)) ≃ Fin n :=
+    Fintype.equivFinOfCardEq (by simp only [Fintype.card_sum, Fintype.card_fin]; omega)
+  refine ⟨fun i => Sum.elim (fun _ => u true) (fun _ => u false) (e.symm i),
+    fun _ => y, ?_⟩
+  unfold gadgetWeight
+  rw [← e.sum_comp]
+  simp [Fintype.sum_sum_type, hu]
+
+/-- Vanishing of the lift forces degree zero on each strided subprofile. -/
+theorem zero_profile (p : ℕ) [Fact p.Prime] {X Y : Type} {g : X → Y → Bool}
+    {F : ℕ → Bool} {n : ℕ} (hg : DependsOnBoth g)
+    (h : ∀ x y, Lift g F n x y = false) (i s : ℕ) (hs : 0 < s) :
+    Deg 0 (fun x : Bits ((n-i)/s) =>
+      ((F (i+s*(∑ j, (x j).toNat))).toNat : ZMod p)) := by
+  have hzero (w : ℕ) (hw : w ≤ n) : F w = false := by
+    obtain ⟨a,b,he⟩ := hg.realize_weight hw
+    exact he ▸ (show F (gadgetWeight g a b) = false from h a b)
+  convert Deg.const (n := (n-i)/s) ((F i).toNat : ZMod p) using 1
+  funext x
+  have hwt : (∑ j, (x j).toNat) ≤ (n-i)/s := by
+    simpa using Finset.sum_le_sum (s := Finset.univ) (fun j _ => Bool.toNat_le (x j))
+  have hbound := (Nat.le_div_iff_mul_le hs).mp hwt
+  rw [Nat.mul_comm] at hbound
+  by_cases hi : i ≤ n
+  · rw [hzero _ (by omega), hzero i hi]
+  · have hz : s * (∑ j, (x j).toNat) = 0 := by omega
+    rw [hz, Nat.add_zero]
+
+/-- A deterministic polynomial is a distribution with a single seed and no errors. -/
+theorem Deg.toEps {p n d : ℕ} [Fact p.Prime] {ε : ℝ} {f : Bits n → Bool}
+    (h : Deg d (fun x => ((f x).toNat : ZMod p))) (hε : 0 ≤ ε) : PDegreeEps p d ε f := by
+  refine ⟨Unit, inferInstance, inferInstance, fun _ x => ((f x).toNat : ZMod p),
+    fun _ => h, ?_⟩
+  intro x
+  simpa using hε
+
+end PHCC
+
+end PartZeroProfile
+
+
+/-! ## Dif -/
+section PartDif
+
+namespace PHCC
+
+/-- The forward difference of a field-valued weight profile. -/
+def Δ {K : Type} [AddCommGroup K] (F : ℕ → K) (t : ℕ) : K :=
+  F (t+1) - F t
+
+/-- Three distinct rows, with no requirement on the names of the inputs. -/
+def ThreeRows {X Y : Type} (g : X → Y → Bool) : Prop :=
+  ∃ a b c : X, g a ≠ g b ∧ g a ≠ g c ∧ g b ≠ g c
+
+end PHCC
+
+end PartDif
+
+
+/-! ## ThreeRank -/
+section PartThreeRank
+
+/-!
+# A full-column-rank restriction from three distinct gadget rows
+
+First select two columns on which all three rows remain distinct. Each
+of the two columns can be isolated by subtracting rows which agree on
+the other column. Applying these differences to a linear relation on
+the lifted columns reduces the number of coordinates by one and replaces
+the weight profile by its forward difference.
+-/
+
+namespace PHCC
+variable {X Y : Type} {g : X → Y → Bool}
+
+theorem ThreeRows.depends (hg : ThreeRows g) : DependsOnBoth g := by
+  obtain ⟨a,b,c,hab,hac,hbc⟩ := hg
+  obtain ⟨y,hy⟩ := Function.ne_iff.mp hab
+  refine ⟨⟨a,b,y,hy⟩, ?_⟩
+  by_contra hf
+  push Not at hf
+  have h₁ : g a y ≠ g c y := by
+    intro he
+    exact hac (funext fun z => (hf a z y).trans (he.trans (hf c y z)))
+  have h₂ : g b y ≠ g c y := by
+    intro he
+    exact hbc (funext fun z => (hf b z y).trans (he.trans (hf c y z)))
+  cases h : g c y <;> cases h' : g a y <;> cases h'' : g b y <;> simp_all
+
+namespace ThreeRank
+
+private def Isolates (h : Fin 3 → Bool → Bool) : Prop :=
+  ∀ k, ∃ a b, h a k = true ∧ h b k = false ∧ h a (!k) = h b (!k)
+
+private def table (a b c d e f : Bool) (i : Fin 3) (k : Bool) : Bool :=
+  if i = 0 then (if k then a else b)
+  else if i = 1 then (if k then c else d)
+  else (if k then e else f)
+
+private theorem corners : ∀ a b c d e f : Bool,
+    (a,b) ≠ (c,d) → (a,b) ≠ (e,f) → (c,d) ≠ (e,f) →
+      ∀ k, ∃ i j, table a b c d e f i k = true ∧ table a b c d e f j k = false ∧
+        table a b c d e f i (!k) = table a b c d e f j (!k) := by
+  intro a b c d e f
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> cases f <;> decide
+
+private theorem corners_of_three (hg : ThreeRows g) :
+    ∃ (A : Fin 3 → X) (B : Bool → Y), Isolates (fun i k => g (A i) (B k)) := by
+  obtain ⟨a,b,c,hab,hac,hbc⟩ := hg
+  obtain ⟨y,hy⟩ := Function.ne_iff.mp hab
+  have hz : ∃ z, (g a y, g a z) ≠ (g c y, g c z) ∧ (g b y, g b z) ≠ (g c y, g c z) := by
+    by_cases he : g a y = g c y
+    · obtain ⟨z,hz⟩ := Function.ne_iff.mp hac
+      refine ⟨z, fun h => hz (congrArg Prod.snd h), ?_⟩
+      exact fun h => hy (he.trans (congrArg Prod.fst h).symm)
+    · obtain ⟨z,hz⟩ := Function.ne_iff.mp hbc
+      exact ⟨z, fun h => he (congrArg Prod.fst h), fun h => hz (congrArg Prod.snd h)⟩
+  obtain ⟨z,hac',hbc'⟩ := hz
+  let A := fun i : Fin 3 => if i = 0 then a else if i = 1 then b else c
+  let B := fun k : Bool => if k then y else z
+  have he : (fun i k => g (A i) (B k)) =
+      table (g a y) (g a z) (g b y) (g b z) (g c y) (g c z) := by
+    funext i k
+    unfold A B table
+    split <;> split <;> try rfl
+    all_goals split <;> rfl
+  refine ⟨A, B, ?_⟩
+  rw [he]
+  exact corners _ _ _ _ _ _ (fun h => hy (congrArg Prod.fst h)) hac' hbc'
+
+variable {K : Type} [Field K] {j : ℕ} {h : Fin 3 → Bool → Bool}
+private abbrev cons {α : Type} (a : α) (w : Fin j → α) :=
+  Fin.cons (α := fun _ => α) a w
+
+private def block (h : Fin 3 → Bool → Bool) (F : ℕ → K) (t : ℕ)
+    (c : Bits (j+1) → K) (x : Fin j → Fin 3) (k b : Bool) : K :=
+  ∑ y : Bits j, c (cons k y) * F (t + gadgetWeight h x y + b.toNat)
+
+private theorem split_relation (F : ℕ → K) (t : ℕ) (c : Bits (j+1) → K)
+    (hc : ∀ x, (∑ y, c y * F (t + gadgetWeight h x y)) = 0)
+    (x : Fin j → Fin 3) (a : Fin 3) :
+    block h F t c x true (h a true) + block h F t c x false (h a false) = 0 := by
+  have hs := hc (cons a x)
+  rw [← (Fin.consEquiv (n := j) (fun _ => Bool)).sum_comp, Fintype.sum_prod_type,
+    Fintype.sum_bool] at hs
+  have he (b : Bool) (y : Bits j) :
+      t + gadgetWeight h (cons a x) (cons b y) =
+      t + gadgetWeight h x y + (h a b).toNat := by
+    unfold gadgetWeight
+    rw [Fin.sum_univ_succ]
+    simp only [cons, Fin.cons_zero, Fin.cons_succ]
+    omega
+  change (∑ y : Bits j, c (cons true y) *
+    F (t + gadgetWeight h (cons a x) (cons true y))) +
+    (∑ y : Bits j, c (cons false y) *
+    F (t + gadgetWeight h (cons a x) (cons false y))) = 0 at hs
+  simp_rw [he] at hs
+  exact hs
+
+private theorem difference_relation (hi : Isolates h)
+    (F : ℕ → K) (t : ℕ) (c : Bits (j+1) → K)
+    (hc : ∀ x, (∑ y, c y * F (t + gadgetWeight h x y)) = 0)
+    (k : Bool) (x : Fin j → Fin 3) :
+    (∑ y : Bits j, c (cons k y) * Δ F (t + gadgetWeight h x y)) = 0 := by
+  obtain ⟨a,b,ha,hb,he⟩ := hi k
+  have hsum := (split_relation F t c hc x a).trans (split_relation F t c hc x b).symm
+  have hsame : block h F t c x k true = block h F t c x k false := by
+    cases k
+    · change h a true = h b true at he
+      rw [ha,hb,he] at hsum
+      exact add_left_cancel hsum
+    · change h a false = h b false at he
+      rw [ha,hb,he] at hsum
+      exact add_right_cancel hsum
+  simpa only [block, Bool.toNat_true, Bool.toNat_false, add_zero,
+    Δ, mul_sub, Finset.sum_sub_distrib] using sub_eq_zero.mpr hsame
+
+private theorem independent (hi : Isolates h) (F : ℕ → K) (t : ℕ)
+    (hd : (Δ^[j] F) t ≠ 0) (c : Bits j → K)
+    (hc : ∀ x, (∑ y, c y * F (t + gadgetWeight h x y)) = 0) :
+    ∀ y, c y = 0 := by
+  induction j generalizing F with
+  | zero =>
+    intro y
+    have hz := hc (fun i => Fin.elim0 i)
+    rw [Finset.sum_eq_single_of_mem y (Finset.mem_univ _) (by
+      intro z _ hne
+      exact (hne (Subsingleton.elim _ _)).elim)] at hz
+    simp only [gadgetWeight, Finset.univ_eq_empty, Finset.sum_empty, add_zero] at hz
+    exact (mul_eq_zero.mp hz).resolve_right hd
+  | succ j ih =>
+    intro y
+    obtain ⟨⟨k,y'⟩,rfl⟩ := (Fin.consEquiv (n := j) (fun _ => Bool)).surjective y
+    rw [Function.iterate_succ_apply] at hd
+    exact ih (Δ F) hd (fun y => c (cons k y)) (difference_relation hi F t c hc k) y'
+
+end ThreeRank
+
+/-- A nonzero j-th difference forces full column rank on a restriction
+of size 3^j by 2^j, over the prime field. -/
+theorem three_rank (hg : ThreeRows g) (F : ℕ → Bool) {p j t : ℕ} [Fact p.Prime]
+    (h : (Δ^[j] (fun i => ((F i).toNat : ZMod p))) t ≠ 0) :
+    ∃ (A : Fin 3 → X) (B : Bool → Y), 2^j ≤
+      (Matrix.of fun (x : Fin j → Fin 3) (y : Bits j) =>
+        ((Lift (fun a b => g (A a) (B b)) (fun w => F (t+w)) j x y).toNat : ZMod p)).rank := by
+  obtain ⟨A,B,hi⟩ := ThreeRank.corners_of_three hg
+  let M := Matrix.of fun (x : Fin j → Fin 3) (y : Bits j) =>
+    ((Lift (fun a b => g (A a) (B b)) (fun w => F (t+w)) j x y).toNat : ZMod p)
+  have hli : LinearIndependent (ZMod p) M.col := by
+    apply Fintype.linearIndependent_iff.mpr
+    intro c hc
+    refine ThreeRank.independent hi _ t h c ?_
+    intro x
+    have he := congrFun hc x
+    simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Pi.zero_apply] at he
+    exact he
+  refine ⟨A, B, ?_⟩
+  change 2^j ≤ M.rank
+  rw [← Matrix.finrank_span_range_col, finrank_span_eq_card hli]
+  simp [Bits]
+
+end PHCC
+
+end PartThreeRank
+
+
+/-! ## ThreeExact -/
+section PartThreeExact
+
+/-!
+# Exact degree at small error
+
+A nonzero difference of order r+1 gives a submatrix with 2^(r+1)
+independent columns. Its 6^(r+1) entries fit inside the reciprocal
+pointwise error budget, contradicting the rank cap of 2^r.
+-/
+
+namespace PHCC
+open Finset
+
+variable {X Y : Type} {n j k r p : ℕ}
+
+/-- A restriction with fewer entries than the reciprocal error has a
+single seed correct everywhere, so its exact rank meets the same bound. -/
+theorem PRankAt.exact_submatrix [Fintype X] [Fintype Y] [Fact p.Prime]
+    {f : X → Y → Bool} (h : PRankAt p r k f)
+    {U V : Type} [Fintype U] [Fintype V] (a : U → X) (b : V → Y)
+    (hsize : Fintype.card (U × V) < 2^k) :
+    (Matrix.of fun u v => ((f (a u) (b v)).toNat : ZMod p)).rank ≤ 2^r := by
+  obtain ⟨Ω,hΩ,hne,P,hP,he⟩ := h
+  let err (w : Ω) (i : U × V) :=
+    if P w (a i.1) (b i.2) = ((f (a i.1) (b i.2)).toNat : ZMod p) then 0 else (1:ℕ)
+  have hs : (∑ w, 2^k * ∑ i, err w i) ≤ ∑ _ : Ω, Fintype.card (U × V) := by
+    rw [← mul_sum, sum_comm, mul_sum]
+    have hh := sum_le_sum (s := univ) (fun i : U × V => fun _ =>
+      (Nat.mul_le_mul_right _ (le_max_right _ _)).trans (he (a i.1) (b i.2)))
+    simpa only [err,sum_const,card_univ,smul_eq_mul,mul_comm] using hh
+  obtain ⟨w,_,hw⟩ := exists_le_of_sum_le univ_nonempty hs
+  have hzero : ∑ i, err w i = 0 := by
+    by_contra hne
+    have hpos := Nat.le_mul_of_pos_right (2^k) (Nat.pos_of_ne_zero hne)
+    exact hsize.not_ge (hpos.trans hw)
+  have hmat : (P w).submatrix a b =
+      Matrix.of fun u v => ((f (a u) (b v)).toNat : ZMod p) := by
+    ext u v
+    have hz := (sum_eq_zero_iff_of_nonneg (fun i _ => Nat.zero_le (err w i))).mp
+      hzero (u,v) (mem_univ _)
+    simpa [err] using hz
+  rw [← hmat]
+  exact ((P w).rank_submatrix_le a b).trans (hP w)
+
+theorem PRankAt.swap [Fintype X] [Fintype Y] [Fact p.Prime]
+    {f : X → Y → Bool} (h : PRankAt p r k f) : PRankAt p r k (Function.swap f) := by
+  obtain ⟨Ω,hΩ,hne,P,hP,he⟩ := h
+  exact ⟨Ω,hΩ,hne,fun w => (P w).transpose,fun w => by
+    rw [Matrix.rank_transpose]; exact hP w, fun x y => he y x⟩
+
+/-- Extend a short restricted gadget by t fixed ones and the remaining
+fixed zeros, with the two input maps acting independently. -/
+private theorem embed_three {t : ℕ} {g : X → Y → Bool}
+    (hg : DependsOnBoth g) (A : Fin 3 → X) (B : Bool → Y) (ht : t+j ≤ n) :
+    ∃ (a : (Fin j → Fin 3) → Fin n → X) (b : Bits j → Fin n → Y),
+      ∀ x y, gadgetWeight g (a x) (b y) =
+        t + gadgetWeight (fun i v => g (A i) (B v)) x y := by
+  obtain ⟨x,x',y,hxy⟩ := hg.1
+  have pair : ∃ u v, g u y = true ∧ g v y = false := by
+    cases hx : g x y
+    · exact ⟨x',x,by cases hy : g x' y <;> simp_all,hx⟩
+    · exact ⟨x,x',hx,by cases hy : g x' y <;> simp_all⟩
+  obtain ⟨u,v,hu,hv⟩ := pair
+  let E : (Fin t ⊕ Fin j ⊕ Fin (n-(t+j))) ≃ Fin n :=
+    Fintype.equivFinOfCardEq (by simp only [Fintype.card_sum,Fintype.card_fin]; omega)
+  refine ⟨fun z i => Sum.elim (fun _ => u) (Sum.elim (fun l => A (z l)) (fun _ => v)) (E.symm i),
+          fun z i => Sum.elim (fun _ => y) (Sum.elim (fun l => B (z l)) (fun _ => y)) (E.symm i),?_⟩
+  intro z w
+  unfold gadgetWeight
+  rw [← E.sum_comp]
+  simp [Fintype.sum_sum_type,hu,hv]
+
+private theorem three_rows_not_xor {g : X → Y → Bool} (hg : ThreeRows g) :
+    ¬ IsXorGadget g := by
+  obtain ⟨x,y,z,hxy,hxz,hyz⟩ := hg
+  rintro ⟨a,b,hab⟩
+  have he (i j : X) (h : g i ≠ g j) : a i ≠ a j := by
+    intro ha
+    apply h
+    funext u
+    rw [hab,hab,ha]
+  exact (show ∀ u v w : Bool, u ≠ v → u ≠ w → v ≠ w → False from by decide)
+    (a x) (a y) (a z) (he x y hxy) (he x z hxz) (he y z hyz)
+
+theorem three_not_xor {g : X → Y → Bool}
+    (hg : ThreeRows g ∨ ThreeRows (Function.swap g)) : ¬ IsXorGadget g := by
+  rcases hg with hg | hg
+  · exact three_rows_not_xor hg
+  · rintro ⟨a,b,hab⟩
+    exact three_rows_not_xor hg ⟨b,a,fun y x => (hab x y).trans (Bool.xor_comm _ _)⟩
+
+/-- Vanishing forward differences on the available interval suffice
+for exact degree. A new variable contributes itself times the first
+difference of the profile on the remaining variables. -/
+private theorem difference_on_set {K : Type} [CommRing K]
+    (S : Finset (Fin n)) (G : ℕ → K) (r : ℕ)
+    (h : ∀ t, t+(r+1) ≤ S.card → (Δ^[r+1] G) t = 0) :
+    Deg r (fun x : Bits n => G (∑ i ∈ S, (x i).toNat)) := by
+  induction S using Finset.induction_on generalizing r G with
+  | empty => simpa using Deg.mono (Nat.zero_le r) (Deg.const (n:=n) (G 0))
+  | @insert i S hi ih =>
+    rw [card_insert_of_notMem hi] at h
+    cases r with
+    | zero =>
+      have hall : ∀ t, t ≤ S.card+1 → G t = G 0 := by
+        intro t
+        induction t with
+        | zero => intro; rfl
+        | succ t ht =>
+          intro hc
+          exact (sub_eq_zero.mp (h t hc)).trans (ht (by omega))
+      convert Deg.const (n:=n) (G 0) using 1
+      funext x
+      apply hall
+      have hsum := sum_le_card_nsmul (insert i S) (fun j => (x j).toNat) 1
+        (fun j _ => by cases x j <;> decide)
+      simpa [card_insert_of_notMem hi] using hsum
+    | succ r =>
+      have hbase := ih G (r+1) (fun t ht => h t (by omega))
+      have hdiff := ih (Δ G) r (fun t ht => by
+        rw [← Function.iterate_succ_apply]
+        exact h t (by omega))
+      convert Deg.add hbase (Deg.mul hdiff (Deg.var i)) using 1
+      funext x
+      rw [sum_insert hi]
+      cases x i <;> simp [Δ,Nat.add_comm 1]
+
+theorem deg_of_differences {K : Type} [CommRing K] (G : ℕ → K)
+    (h : ∀ t, t+(r+1) ≤ n → (Δ^[r+1] G) t = 0) :
+    Deg r (fun x : Bits n => G (∑ i, (x i).toNat)) :=
+  difference_on_set univ G r (by simpa)
+
+private theorem size_three (hk : 3*(r+1) ≤ k) :
+    Fintype.card ((Fin (r+1) → Fin 3) × Bits (r+1)) < 2^k := by
+  rw [Fintype.card_prod, Fintype.card_fun, Fintype.card_fin, Fintype.card_fin,
+    show Fintype.card (Bits (r+1)) = 2^(r+1) by simp [Bits],← mul_pow]
+  refine lt_of_lt_of_le ?_ (Nat.pow_le_pow_right (by decide : 0 < 2) hk)
+  rw [Nat.pow_mul]
+  exact Nat.pow_lt_pow_left (by decide) (Nat.succ_ne_zero r)
+
+/-- With three distinct columns we can interchange the two players. -/
+theorem three_depends {g : X → Y → Bool}
+    (hg : ThreeRows g ∨ ThreeRows (Function.swap g)) : DependsOnBoth g := by
+  rcases hg with hg | hg
+  · exact hg.depends
+  obtain ⟨⟨y,y',x,h⟩,⟨z,a,b,h'⟩⟩ := hg.depends
+  exact ⟨⟨a,b,z,h'⟩,⟨x,y,y',h⟩⟩
+
+variable [Fintype X] [Fintype Y] [Fact p.Prime]
+    {g : X → Y → Bool} {F : ℕ → Bool}
+
+private theorem three_exact_rows
+    (h : PRankAt p r k (Lift g F n)) (hg : ThreeRows g) (hk : 3*(r+1) ≤ k) :
+    Deg r (fun x : Bits n => ((F (∑ i, (x i).toNat)).toNat : ZMod p)) := by
+  apply deg_of_differences (fun z => ((F z).toNat : ZMod p))
+  intro t ht
+  by_contra hne
+  obtain ⟨A,B,hAB⟩ := three_rank hg F (p:=p) (j:=r+1) (t:=t) hne
+  obtain ⟨a,b,hab⟩ := embed_three hg.depends A B ht
+  have hval (x : Fin (r+1) → Fin 3) (y : Bits (r+1)) :
+      Lift g F n (a x) (b y) =
+      Lift (fun i v => g (A i) (B v)) (fun w => F (t+w)) (r+1) x y := by
+    rw [Lift, hab]; rfl
+  have hub := h.exact_submatrix a b (size_three hk)
+  simp only [hval] at hub
+  exact (Nat.pow_lt_pow_right (by decide : 1 < 2) (Nat.lt_succ_self r)).not_ge
+    (hAB.trans hub)
+
+/-- If the error exponent is at least three times r+1,
+a three-row or three-column gadget forces low exact degree already.
+Indeed 6^(r+1) entries can all be made correct by a single seed. -/
+theorem PRankAt.three_exact (h : PRankAt p r k (Lift g F n))
+    (hg : ThreeRows g ∨ ThreeRows (Function.swap g)) (hk : 3*(r+1) ≤ k) :
+    Deg r (fun x : Bits n => ((F (∑ i, (x i).toNat)).toNat : ZMod p)) := by
+  rcases hg with hg | hg
+  · exact three_exact_rows h hg hk
+  · exact three_exact_rows (g:=Function.swap g) (F:=F) h.swap hg hk
+
+end PHCC
+
+end PartThreeExact
+
+
+/-! ## DegreeLift -/
+section PartDegreeLift
+
+/-! Finite quantitative lifting. The binary precision k is rounded down
+on input. The degree witness gains one extra bit so that the final error
+does not exceed the original error. All constants are uniform over finite
+alphabets, gadgets, lengths, profiles, ranks and error parameters. -/
+
+namespace PHCC
+
+/-- Each of the s weight profiles is on its own Boolean cube. -/
+def weightSlice (F : ℕ → Bool) (n s i : ℕ) (x : Bits ((n-i)/s)) : Bool :=
+  F (i+s*(∑ j, (x j).toNat))
+
+private theorem tail_scale (Z k : ℕ) :
+    Nat.sqrt (5*(Z^2*k)*k) ≤ 3*(Z*k) := by
+  apply (Nat.pow_le_pow_iff_left (by decide : (2:ℕ) ≠ 0)).mp
+  have h := Nat.sqrt_le (5*(Z^2*k)*k)
+  rw [sq]
+  exact h.trans (by nlinarith [Nat.zero_le ((Z*k)^2)])
+
+/-- Dyadic quantitative lifting with constant depending only on p. -/
+theorem dyadic_lifting (p : ℕ) [Fact p.Prime] (geo : Geometry p) :
+    ∃ C : ℕ, ∀ {X Y : Type} [Fintype X] [Fintype Y]
+      {g : X → Y → Bool} {F : ℕ → Bool} {n s r k : ℕ},
+      DependsOnBoth g → (s = 1 ∨ s = 2) → (s = 2 ↔ IsXorGadget g) →
+      1 ≤ k → PRankAt p r k (Lift g F n) →
+      ∀ i, i < s → PDegreeAt p (C*(r+k)) (k+1) (weightSlice F n s i) := by
+  obtain ⟨D,Z₀,L,hZ₀,hper⟩ := quantitative_period p geo
+  obtain ⟨A,hA⟩ := choose_scale Z₀ L
+  obtain ⟨B,hB⟩ := central_degree p
+  refine ⟨B*((3+D)*A+1), ?_⟩
+  intro X Y _ _ g F n s r k hg hs hx hk h i hi
+  obtain ⟨Z,hz,hr,hZ⟩ := hA r k hk
+  obtain ⟨a,ha,hc⟩ := hper hg hs hx hk hz hr h
+  have ht : 0 < 5*(Z^2*k) := by have : 0 < Z := by omega
+                                positivity
+  have hd := hB _ _ k _ _ hk (hc.stride hi (by omega) ht)
+  apply hd.mono _ le_rfl
+  rw [mul_assoc B]
+  apply Nat.mul_le_mul_left
+  have le := Nat.mul_le_mul_left (3+D) hZ
+  rw [add_mul] at le
+  rw [add_mul,one_mul,mul_assoc (3+D)]
+  have := tail_scale Z k
+  omega
+
+private theorem rank_log_lower {b : ℕ} (h : b ≠ 0) :
+    1 ≤ Real.logb 2 (1+(b:ℝ)) := by
+  apply (Real.le_logb_iff_rpow_le (by norm_num) (by positivity)).mpr
+  rw [Real.rpow_one]
+  have : (1:ℝ) ≤ b := by exact_mod_cast Nat.pos_of_ne_zero h
+  linarith
+
+/-- Real accuracy and finite uniform rank witnesses. -/
+theorem finite_lifting (p : ℕ) [Fact p.Prime] (geo : Geometry p) :
+    ∃ C : ℝ, 0 < C ∧ ∀ {X Y : Type} [Fintype X] [Fintype Y]
+      {g : X → Y → Bool} {F : ℕ → Bool} {n s b : ℕ} {ε : ℝ},
+      DependsOnBoth g → (s = 1 ∨ s = 2) → (s = 2 ↔ IsXorGadget g) →
+      0 < ε → ε ≤ 1/3 → PRankEps p b ε (Lift g F n) →
+      ∃ d : ℕ, (d:ℝ) ≤ C * (Real.logb 2 (1+(b:ℝ)) + Real.logb 2 (1/ε)) ∧
+        ∀ i, i < s → PDegreeEps p d ε (weightSlice F n s i) := by
+  obtain ⟨C,hC⟩ := dyadic_lifting p geo
+  refine ⟨2*(C:ℝ)+1,by positivity,?_⟩
+  intro X Y _ _ g F n s b ε hg hs hx he he' h
+  obtain ⟨r,k,h,hk,hε,hr',hk'⟩ := h.dyadic he he'
+  refine ⟨C*(r+k), ?_, fun i hi => (hC hg hs hx hk h i hi).of_dyadic hε⟩
+  push_cast
+  have hnn := Nat.cast_nonneg (α := ℝ) r
+  have hkn := Nat.cast_nonneg (α := ℝ) k
+  nlinarith [mul_le_mul_of_nonneg_left hr' (Nat.cast_nonneg (α:=ℝ) C),
+    mul_le_mul_of_nonneg_left hk' (Nat.cast_nonneg (α:=ℝ) C),
+    mul_nonneg (Nat.cast_nonneg (α:=ℝ) C) (hkn.trans hk')]
+
+/-- Constant error, including the zero-rank case. -/
+theorem finite_lifting_third (p : ℕ) [Fact p.Prime] (geo : Geometry p) :
+    ∃ C : ℝ, 0 < C ∧ ∀ {X Y : Type} [Fintype X] [Fintype Y]
+      {g : X → Y → Bool} {F : ℕ → Bool} {n s b : ℕ},
+      DependsOnBoth g → (s = 1 ∨ s = 2) → (s = 2 ↔ IsXorGadget g) →
+      PRankEps p b (1/3) (Lift g F n) →
+      ∃ d : ℕ, (d:ℝ) ≤ C * Real.logb 2 (1+(b:ℝ)) ∧
+        ∀ i, i < s → PDegreeEps p d (1/3) (weightSlice F n s i) := by
+  obtain ⟨C,hC⟩ := dyadic_lifting p geo
+  refine ⟨3*(C:ℝ)+1, by positivity, ?_⟩
+  intro X Y _ _ g F n s b hg hs hx h
+  by_cases hb : b = 0
+  · subst b
+    refine ⟨0,by simp,fun i _ => ?_⟩
+    exact (zero_profile p hg (h.zero le_rfl) i s (by omega)).toEps (by norm_num)
+  obtain ⟨r,h,hr⟩ := h.third
+  refine ⟨C*(r+1),?_,fun i hi => (hC hg hs hx (by decide) h i hi).of_dyadic (by norm_num)⟩
+  push_cast
+  have hl := rank_log_lower hb
+  nlinarith [mul_le_mul_of_nonneg_left (add_le_add hr hl) (Nat.cast_nonneg (α:=ℝ) C)]
+
+/-- With three rows or columns the log-error term can be dropped at
+every accuracy. For sufficiently small errors exact degree suffices. -/
+theorem finite_lifting_three (p : ℕ) [Fact p.Prime] (geo : Geometry p) :
+    ∃ C : ℝ, 0 < C ∧ ∀ {X Y : Type} [Fintype X] [Fintype Y]
+      {g : X → Y → Bool} {F : ℕ → Bool} {n b : ℕ} {ε : ℝ},
+      (ThreeRows g ∨ ThreeRows (Function.swap g)) →
+      0 < ε → ε ≤ 1/3 → PRankEps p b ε (Lift g F n) →
+      ∃ d : ℕ, (d:ℝ) ≤ C * Real.logb 2 (1+(b:ℝ)) ∧
+        PDegreeEps p d ε (fun x : Bits n => F (∑ i, (x i).toNat)) := by
+  obtain ⟨C,hC⟩ := dyadic_lifting p geo
+  refine ⟨11*(C:ℝ)+2,by positivity,?_⟩
+  intro X Y _ _ g F n b ε hg he he' h
+  have hd := three_depends hg
+  by_cases hb : b = 0
+  · subst b
+    refine ⟨0,by simp,?_⟩
+    have hz := zero_profile p hd (h.zero he') 0 1 (by decide)
+    rw [show (n-0)/1 = n by omega] at hz
+    simp only [one_mul, zero_add] at hz
+    exact hz.toEps he.le
+  obtain ⟨r,k,h,hk,hε,hr,_⟩ := h.dyadic he he'
+  have hl := rank_log_lower hb
+  have hnn := mul_nonneg (Nat.cast_nonneg (α:=ℝ) C) (show 0 ≤ Real.logb 2 (1+(b:ℝ)) by linarith)
+  by_cases ht : 3*(r+1) ≤ k
+  · exact ⟨r,by nlinarith,(h.three_exact hg ht).toEps he.le⟩
+  have hx : 1 = 2 ↔ IsXorGadget g := iff_of_false (by decide) (three_not_xor hg)
+  have hv := hC hd (.inl rfl) hx hk h 0 (by decide)
+  unfold weightSlice at hv
+  rw [show (n-0)/1 = n by omega] at hv
+  simp only [one_mul,zero_add] at hv
+  refine ⟨C*(r+k),?_,hv.of_dyadic hε⟩
+  push_cast
+  have ht' : (k:ℝ) ≤ 3*(r+1:ℝ) := by exact_mod_cast (le_of_not_ge ht)
+  have hsum : (r:ℝ)+k ≤ 11 * Real.logb 2 (1+(b:ℝ)) := by linarith
+  nlinarith [mul_le_mul_of_nonneg_left hsum (Nat.cast_nonneg (α:=ℝ) C)]
+
+end PHCC
+
+end PartDegreeLift
+
+
+/-! ## WeightedRank -/
+section PartWeightedRank
+
+/-!
+# Arbitrary real distributions for probabilistic rank
+
+A majority of three independent samples reduces the error to at most 7ε/9.
+Rounding the resulting weights down to integer multiplicities then loses
+less mass than this margin allows. The resulting uniform distribution
+works at the original error parameter, including equality at ε = 1/3.
+-/
+
+namespace PHCC
+open Finset
+
+/-- Probabilistic rank with arbitrary real weights. The set of all matrices
+of a fixed finite shape over the prime field is finite. -/
+def RandomRank {X Y : Type} [Fintype X] [Fintype Y] (p : ℕ) [Fact p.Prime]
+    (b : ℕ) (ε : ℝ) (f : X → Y → Bool) : Prop :=
+  ∃ (Ω : Type) (_ : Fintype Ω) (P : Ω → Matrix X Y (ZMod p)) (w : Ω → ℝ),
+    (∀ a, 0 ≤ w a) ∧ (∑ a, w a) = 1 ∧ (∀ a, (P a).rank ≤ b) ∧
+    ∀ x y, (∑ a, if P a x y = ((f x y).toNat : ZMod p) then 0 else w a) ≤ ε
+
+namespace RandomRank
+
+variable {X Y K Ω : Type} [Fintype X] [Fintype Y] [Fintype Ω]
+    [Field K] [DecidableEq K] {p b : ℕ} [Fact p.Prime] {ε : ℝ} {f : X → Y → Bool}
+
+private def bad (c : Bool) (x : K) (w : ℝ) := if x = (c.toNat : K) then 0 else w
+
+/-- Count each triple with two or more errors once, including triples where
+all three values are wrong. -/
+private theorem pointwise (c : Bool) (x y z : K) {a b d : ℝ}
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (hd : 0 ≤ d) :
+    bad c (maj3 x y z) (a*b*d) ≤
+      bad c x a * bad c y b * d + bad c x a * b * bad c z d +
+        a * bad c y b * bad c z d - 2 * bad c x a * bad c y b * bad c z d := by
+  have hxy (t : K) : maj3 (c.toNat:K) (c.toNat:K) t = c.toNat := by
+    cases c <;> simp [maj3]; ring
+  have hxz : maj3 (c.toNat:K) y (c.toNat:K) = c.toNat := by
+    cases c <;> simp [maj3]; ring
+  have hyz : maj3 x (c.toNat:K) (c.toNat:K) = c.toNat := by
+    cases c <;> simp [maj3]; ring
+  have hw : 0 ≤ a*b*d := mul_nonneg (mul_nonneg ha hb) hd
+  unfold bad
+  by_cases hx : x = (c.toNat:K) <;> by_cases hy : y = (c.toNat:K) <;>
+    by_cases hz : z = (c.toNat:K) <;> simp [hx,hy,hz,hxy,hxz,hyz] <;>
+    split <;> linarith only [hw]
+
+private def tripleWeight (w : Ω → ℝ) (a : Ω × Ω × Ω) :=
+  w a.1 * w a.2.1 * w a.2.2
+
+private theorem contract (c : Bool) (P : Ω → K) (w : Ω → ℝ)
+    (hw : ∀ a, 0 ≤ w a) (hs : (∑ a, w a) = 1)
+    (h : (∑ a, bad c (P a) (w a)) ≤ ε) (he : ε ≤ 1/3) :
+    (∑ a : Ω × Ω × Ω, bad c (maj3 (P a.1) (P a.2.1) (P a.2.2))
+      (tripleWeight w a)) ≤ 7/9*ε := by
+  refine (sum_le_sum (fun a _ => pointwise c (P a.1) (P a.2.1) (P a.2.2)
+    (hw a.1) (hw a.2.1) (hw a.2.2))).trans ?_
+  simp only [Fintype.sum_prod_type, sum_sub_distrib, sum_add_distrib,
+    ← mul_sum, ← sum_mul, hs, one_mul, mul_one]
+  let E := ∑ a, bad c (P a) (w a)
+  have h₀ : 0 ≤ E := sum_nonneg fun a _ => by unfold bad; split; exact le_rfl; exact hw _
+  have h₁ : 0 ≤ 1 - 3*E := by unfold E; linarith
+  have h₂ : 0 ≤ 7 - 6*E := by unfold E; linarith
+  have h₃ := mul_nonneg h₀ (mul_nonneg h₁ h₂)
+  unfold E at h₃
+  nlinarith only [h₃,h]
+
+omit [DecidableEq K] in
+private theorem rank_three (A B C : Matrix X Y K) (hA : A.rank ≤ b)
+    (hB : B.rank ≤ b) (hC : C.rank ≤ b) :
+    Matrix.rank (Matrix.of fun x y => maj3 (A x y) (B x y) (C x y)) ≤ 4*b^3 := by
+  by_cases hb : b = 0
+  · subst b
+    have hz (D : Matrix X Y K) (hd : D.rank ≤ 0) (x : X) (y : Y) : D x y = 0 := by
+      obtain ⟨u,v,h⟩ := rk_decompose D
+      rw [h]
+      exact sum_eq_zero fun i _ => False.elim (Nat.not_lt_zero i.val (i.isLt.trans_le hd))
+    have he : (Matrix.of fun x y => maj3 (A x y) (B x y) (C x y)) = 0 := by
+      ext x y
+      simp [hz A hA, hz B hB, hz C hC, maj3]
+    rw [he, Matrix.rank_zero]; exact Nat.zero_le _
+  · exact rank_maj3 A B C b (by omega) hA hB hC
+
+private theorem boost (h : RandomRank p b ε f) (he : ε ≤ 1/3) :
+    RandomRank p (4*b^3) (7/9*ε) f := by
+  obtain ⟨Ω,hΩ,P,w,hw,hs,hr,he'⟩ := h
+  let Q := fun a : Ω × Ω × Ω => Matrix.of fun x y =>
+    maj3 (P a.1 x y) (P a.2.1 x y) (P a.2.2 x y)
+  refine ⟨Ω × Ω × Ω, inferInstance, Q, tripleWeight w, ?_, ?_, ?_, ?_⟩
+  · exact fun a => mul_nonneg (mul_nonneg (hw _) (hw _)) (hw _)
+  · simp only [tripleWeight, Fintype.sum_prod_type, ← mul_sum, hs, mul_one]
+  · exact fun a => rank_three _ _ _ (hr a.1) (hr a.2.1) (hr a.2.2)
+  · exact fun x y => contract (f x y) (fun a => P a x y) w hw hs (he' x y) he
+
+/-- Replace a sample of weight w by floor(Nw) copies. At most one copy
+per original outcome is lost, and no error count is rounded upwards. -/
+private theorem round_down (h : RandomRank p b (7/9*ε) f) (he : 0 < ε) :
+    PRankEps p b ε f := by
+  obtain ⟨Ω,hΩ,P,w,hw,hs,hr,herr⟩ := h
+  let N := 9*((Fintype.card Ω:ℝ)+1)
+  have hN : 0 < N := by unfold N; positivity
+  let copies := fun a => ⌊N*w a⌋₊
+  let S := Σ a : Ω, Fin (copies a)
+  have hmass : 7/9*N ≤ (Fintype.card S:ℝ) := by
+    have hsum := sum_le_sum (s := univ) (fun a _ => (Nat.lt_floor_add_one (N*w a)).le)
+    rw [← mul_sum, hs, mul_one, sum_add_distrib, sum_const, card_univ, nsmul_eq_mul,
+      mul_one] at hsum
+    simp only [S, Fintype.card_sigma, Fintype.card_fin, Nat.cast_sum, copies]
+    unfold N at *
+    linarith [Nat.cast_nonneg (α := ℝ) (Fintype.card Ω)]
+  have hpos : 0 < (Fintype.card S:ℝ) := lt_of_lt_of_le (by positivity) hmass
+  have hne : Nonempty S := Fintype.card_pos_iff.mp (Nat.cast_pos.mp hpos)
+  refine ⟨S, inferInstance, hne, fun s => P s.1, fun s => hr s.1, ?_⟩
+  intro x y
+  have hb (a : Ω) : ((copies a * (if P a x y = ((f x y).toNat : ZMod p)
+      then 0 else 1) : ℕ) : ℝ) ≤
+      N * (if P a x y = ((f x y).toNat : ZMod p) then 0 else w a) := by
+    by_cases hxy : P a x y = ((f x y).toNat : ZMod p)
+    · simp [hxy]
+    · simp only [hxy, ite_false, Nat.mul_one]
+      exact Nat.floor_le (mul_nonneg hN.le (hw a))
+  have hsum := sum_le_sum (s := univ) fun a _ => hb a
+  rw [← mul_sum] at hsum
+  have hsigma : (∑ s : S, if P s.1 x y = ((f x y).toNat : ZMod p)
+      then 0 else 1 : ℕ) = ∑ a, copies a * (if P a x y = ((f x y).toNat : ZMod p)
+      then 0 else 1) := by
+    unfold S
+    rw [Fintype.sum_sigma]
+    refine sum_congr rfl ?_
+    intro a _
+    change (∑ _ : Fin (copies a), if P a x y = ((f x y).toNat : ZMod p)
+      then 0 else 1 : ℕ) = _
+    rw [sum_const, card_univ, Fintype.card_fin, smul_eq_mul]
+  rw [hsigma, Nat.cast_sum]
+  refine hsum.trans ((mul_le_mul_of_nonneg_left (herr x y) hN.le).trans ?_)
+  rw [show N * (7/9*ε) = ε * (7/9*N) by ring]
+  exact mul_le_mul_of_nonneg_left hmass he.le
+
+/-- Real seed probabilities give uniform finite-seed approximants at the
+same accuracy, with a cubic rank overhead. -/
+theorem uniform (h : RandomRank p b ε f) (he : 0 < ε) (he' : ε ≤ 1/3) :
+    PRankEps p (4*b^3) ε f :=
+  (h.boost he').round_down he
+
+end RandomRank
+
+/-- The cubic overhead changes log(1+rank) by at most a factor of five. -/
+theorem logb_boost (b : ℕ) :
+    Real.logb 2 (1+((4*b^3:ℕ):ℝ)) ≤ 5*Real.logb 2 (1+(b:ℝ)) := by
+  have hb : 1 + ((4*b^3:ℕ):ℝ) ≤ (1+(b:ℝ))^5 := by
+    push_cast
+    linarith [pow_nonneg (Nat.cast_nonneg (α := ℝ) b) 2,
+      pow_nonneg (Nat.cast_nonneg (α := ℝ) b) 3,
+      pow_nonneg (Nat.cast_nonneg (α := ℝ) b) 4,
+      pow_nonneg (Nat.cast_nonneg (α := ℝ) b) 5,
+      Nat.cast_nonneg (α := ℝ) b]
+  have h := Real.logb_le_logb_of_le (by norm_num : (1:ℝ)<2) (by positivity) hb
+  rw [Real.logb_pow] at h
+  norm_num at h ⊢
+  exact h
+
+end PHCC
+
+end PartWeightedRank
+
+
+/-! ## Multilinear -/
+section PartMultilinear
+
+/-!
+# Squarefree monomials and degree on the Boolean cube
+
+The inductive degree predicate permits arbitrary products. On Boolean
+inputs each such expression can be written using only squarefree monomials,
+without any increase in degree or any change in its values. This applies
+separately to every seed of a probabilistic polynomial.
+-/
+
+namespace PHCC
+open Finset
+
+/-- A coefficient for each subset of input coordinates, zero above d. -/
+def MultilinearAt {n : ℕ} {K : Type} [Field K] (d : ℕ) (P : Bits n → K) : Prop :=
+  ∃ a : Finset (Fin n) → K, (∀ S, d < S.card → a S = 0) ∧
+    ∀ x, P x = ∑ S : Finset (Fin n), a S * ∏ i ∈ S, ((x i).toNat : K)
+
+variable {n d e : ℕ} {K : Type} [Field K] {P Q : Bits n → K}
+
+namespace MultilinearAt
+
+private def term (K : Type) [Field K] (S : Finset (Fin n)) (x : Bits n) : K :=
+  ∏ i ∈ S, ((x i).toNat : K)
+
+/-- Repeated variables can be discarded, since bits are idempotent. -/
+private theorem term_mul (S T : Finset (Fin n)) (x : Bits n) :
+    term K S x * term K T x = term K (S ∪ T) x := by
+  unfold term
+  rw [← prod_union_inter]
+  by_cases h : ∀ i ∈ S ∩ T, x i = true
+  · have hi : (∏ i ∈ S ∩ T, ((x i).toNat : K)) = 1 :=
+      prod_eq_one fun i hi => by simp [h i hi]
+    rw [hi, mul_one]
+  · push Not at h
+    obtain ⟨i, hi, hz⟩ := h
+    have hu : i ∈ S ∪ T := mem_union_left _ (mem_inter.mp hi).1
+    rw [prod_eq_zero hu (by simp [Bool.eq_false_iff.mpr hz]), zero_mul]
+
+private theorem single (a : K) (S : Finset (Fin n)) (hs : S.card ≤ d) :
+    MultilinearAt d (fun x => a * term K S x) := by
+  refine ⟨fun T => if S = T then a else 0, ?_, ?_⟩
+  · intro T ht
+    have hne : S ≠ T := by intro he; subst T; omega
+    simp [hne]
+  · intro x
+    simp [ite_mul, term]
+
+private theorem sum {ι : Type} [Fintype ι] (f : ι → Bits n → K)
+    (h : ∀ i, MultilinearAt d (f i)) :
+    MultilinearAt d (fun x => ∑ i, f i x) := by
+  choose a ha he using h
+  refine ⟨fun S => ∑ i, a i S, fun S hS => sum_eq_zero (fun i _ => ha i S hS), ?_⟩
+  intro x
+  simp_rw [he, sum_mul]
+  rw [sum_comm]
+
+private theorem mul (hP : MultilinearAt d P) (hQ : MultilinearAt e Q) :
+    MultilinearAt (d+e) (fun x => P x * Q x) := by
+  obtain ⟨a,ha,hP⟩ := hP
+  obtain ⟨b,hb,hQ⟩ := hQ
+  let f := fun (S T : Finset (Fin n)) (x : Bits n) =>
+    a S * term K S x * (b T * term K T x)
+  have hf : ∀ S T, MultilinearAt (d+e) (f S T) := by
+    intro S T
+    by_cases hu : (S ∪ T).card ≤ d+e
+    · convert single (a S * b T) (S ∪ T) hu using 1
+      funext x
+      unfold f
+      rw [← term_mul]
+      ring
+    · have hz : a S = 0 ∨ b T = 0 := by
+        have h := card_union_le S T
+        by_cases hd : d < S.card
+        · exact .inl (ha S hd)
+        · exact .inr (hb T (by omega))
+      convert single (0 : K) (∅ : Finset (Fin n)) (by simp : (∅ : Finset (Fin n)).card ≤ d+e)
+        using 1
+      funext x
+      rcases hz with h|h <;> simp [f,h]
+  convert sum (fun S x => ∑ T, f S T x) (fun S => sum (f S) (hf S)) using 1
+  funext x
+  rw [hP, hQ, sum_mul]
+  simp_rw [mul_sum]
+  rfl
+
+private theorem deg_term (S : Finset (Fin n)) : Deg S.card (term K S) := by
+  unfold term
+  induction S using Finset.induction_on with
+  | empty => simpa using Deg.const (n := n) (1 : K)
+  | @insert i S hi ih =>
+    rw [card_insert_of_notMem hi, Nat.add_comm]
+    simpa only [prod_insert hi] using Deg.mul (Deg.var i) ih
+
+theorem deg (h : MultilinearAt d P) : Deg d P := by
+  obtain ⟨a,ha,he⟩ := h
+  rw [funext he]
+  refine Deg.sum (fun S x => a S * term K S x) ?_
+  intro S
+  by_cases hs : S.card ≤ d
+  · exact Deg.mono (by omega : 0 + S.card ≤ d) (Deg.mul (Deg.const (a S)) (deg_term S))
+  · simpa [ha S (by omega)] using Deg.mono (Nat.zero_le d) (Deg.const (n := n) (0 : K))
+
+end MultilinearAt
+
+/-- Multilinearization preserves every evaluation, including evaluations
+on which a probabilistic approximation makes an error. -/
+theorem Deg.multilinear (h : Deg d P) : MultilinearAt d P := by
+  induction h with
+  | const c =>
+    simpa [MultilinearAt.term] using
+      MultilinearAt.single c (∅ : Finset (Fin n)) (by simp : (∅ : Finset (Fin n)).card ≤ 0)
+  | var i =>
+    simpa [MultilinearAt.term] using
+      MultilinearAt.single (1 : K) {i} (by simp : ({i} : Finset (Fin n)).card ≤ 1)
+  | add _ _ hP hQ =>
+    obtain ⟨a,ha,hP⟩ := hP
+    obtain ⟨b,hb,hQ⟩ := hQ
+    refine ⟨fun S => a S + b S, fun S hs => by simp [ha S hs, hb S hs], ?_⟩
+    intro x
+    simp only [hP, hQ, add_mul, sum_add_distrib]
+  | mul _ _ hP hQ => exact MultilinearAt.mul hP hQ
+  | mono hde _ hP =>
+    obtain ⟨a,ha,hP⟩ := hP
+    exact ⟨a, fun S hs => ha S (hde.trans_lt hs), hP⟩
+
+theorem deg_iff_multilinear : Deg d P ↔ MultilinearAt d P :=
+  ⟨Deg.multilinear, MultilinearAt.deg⟩
+
+variable {p : ℕ} [Fact p.Prime] {ε : ℝ} {f : Bits n → Bool}
+
+theorem PDegreeEps.multilinear (h : PDegreeEps p d ε f) :
+    ∃ (Ω : Type) (_ : Fintype Ω) (_ : Nonempty Ω) (P : Ω → Bits n → ZMod p),
+      (∀ w, MultilinearAt d (P w)) ∧ ∀ x,
+        ((∑ w, if P w x = ((f x).toNat : ZMod p) then 0 else 1 : ℕ) : ℝ)
+          ≤ ε * Fintype.card Ω := by
+  obtain ⟨Ω,hΩ,hne,P,hP,he⟩ := h
+  exact ⟨Ω,hΩ,hne,P, fun w => (hP w).multilinear, he⟩
+
+theorem pdegree_eps_iff_multilinear : PDegreeEps p d ε f ↔
+    ∃ (Ω : Type) (_ : Fintype Ω) (_ : Nonempty Ω) (P : Ω → Bits n → ZMod p),
+      (∀ w, MultilinearAt d (P w)) ∧ ∀ x,
+        ((∑ w, if P w x = ((f x).toNat : ZMod p) then 0 else 1 : ℕ) : ℝ)
+          ≤ ε * Fintype.card Ω := by
+  refine ⟨PDegreeEps.multilinear, ?_⟩
+  rintro ⟨Ω,hΩ,hne,P,hP,he⟩
+  exact ⟨Ω,hΩ,hne,P,fun w => (hP w).deg,he⟩
+
+end PHCC
+
+end PartMultilinear
+
+
+/-! ## Measures -/
+section PartMeasures
+
+/-!
+# Numerical probabilistic rank and probabilistic degree
+
+For each nonnegative error parameter the sets of achievable budgets are
+nonempty. A deterministic exact matrix or an exact truth-table polynomial
+supplies a witness, so the natural-number infima are attained.
+-/
+
+namespace PHCC
+
+open Finset
+
+/-- Minimum rank among all real-weighted pointwise approximants. -/
+noncomputable def probabilisticRank {X Y : Type} [Fintype X] [Fintype Y]
+    (p : ℕ) [Fact p.Prime] (ε : ℝ) (f : X → Y → Bool) : ℕ :=
+  sInf {b | RandomRank p b ε f}
+
+/-- Real-weighted distribution on multilinear polynomials of degree at most d.
+Evaluations are over the prime field and errors are measured pointwise. -/
+def RandomDegree (p : ℕ) [Fact p.Prime] {n : ℕ} (d : ℕ) (ε : ℝ) (f : Bits n → Bool) : Prop :=
+  ∃ (Ω : Type) (_ : Fintype Ω) (P : Ω → Bits n → ZMod p) (w : Ω → ℝ),
+    (∀ a, 0 ≤ w a) ∧ (∑ a, w a) = 1 ∧ (∀ a, MultilinearAt d (P a)) ∧
+    ∀ x, (∑ a, if P a x = ((f x).toNat : ZMod p) then 0 else w a) ≤ ε
+
+/-- Minimum multilinear degree among all real-weighted approximants. -/
+noncomputable def probabilisticDegree (p : ℕ) [Fact p.Prime] {n : ℕ} (ε : ℝ)
+    (f : Bits n → Bool) : ℕ :=
+  sInf {d | RandomDegree p d ε f}
+
+variable {X Y : Type} [Fintype X] [Fintype Y] {n b p d : ℕ} [Fact p.Prime] {ε : ℝ}
+
+theorem RandomRank.bound {f : X → Y → Bool} (h : RandomRank p b ε f) :
+    probabilisticRank p ε f ≤ b :=
+  Nat.sInf_le (s := {r | RandomRank p r ε f}) h
+
+theorem rank_witness (p : ℕ) [Fact p.Prime] {ε : ℝ} (he : 0 ≤ ε) (f : X → Y → Bool) :
+    RandomRank p (probabilisticRank p ε f) ε f := by
+  apply Nat.sInf_mem (s := {b | RandomRank p b ε f})
+  let M := Matrix.of fun x y => ((f x y).toNat : ZMod p)
+  refine ⟨M.rank, Unit, inferInstance, fun _ => M, fun _ => 1, fun _ => zero_le_one,
+    by simp, fun _ => le_rfl, ?_⟩
+  intro x y
+  simpa [M] using he
+
+namespace Measures
+
+variable {K : Type} [Field K]
+
+/-- Each literal is a coordinate or its complement. -/
+private theorem literal (i : Fin n) (z : Bool) :
+    Deg 1 (fun x : Bits n => if x i = z then (1:K) else 0) := by
+  cases z
+  · convert (Deg.var (K := K) i).complement using 1
+    funext x
+    cases h : x i <;> simp [h]
+  · convert Deg.var (K := K) i using 1
+    funext x
+    cases x i <;> simp
+
+/-- The product of the n matching literals is the indicator of one point. -/
+private theorem point (z : Bits n) :
+    Deg n (fun x : Bits n => if x = z then (1:K) else 0) := by
+  have product (s : Finset (Fin n)) :
+      Deg s.card (fun x : Bits n => ∏ i ∈ s, if x i = z i then (1:K) else 0) := by
+    induction s using Finset.induction_on with
+    | empty => simpa using Deg.const (n := n) (1:K)
+    | @insert i s hi ih =>
+      rw [card_insert_of_notMem hi, Nat.add_comm]
+      simpa only [prod_insert hi] using Deg.mul (literal i (z i)) ih
+  have hall := product univ
+  rw [card_univ, Fintype.card_fin] at hall
+  convert hall using 1
+  funext x
+  by_cases h : x = z
+  · simp [h]
+  · obtain ⟨i,hi⟩ := Function.ne_iff.mp h
+    rw [ite_eq_right h, prod_eq_zero (mem_univ i) (ite_eq_right hi)]
+
+/-- Interpolate any function by a sum of weighted point indicators. -/
+theorem exact_polynomial (f : Bits n → K) : MultilinearAt n f := by
+  let term := fun (z x : Bits n) => f z * (if x = z then 1 else 0)
+  have ht (z : Bits n) : Deg n (term z) := by
+    simpa only [zero_add, term] using (Deg.const (f z)).mul (point z)
+  apply Deg.multilinear
+  convert Deg.sum term ht using 1
+  funext x
+  rw [Fintype.sum_eq_single x]
+  · simp [term]
+  · intro z hz
+    simp [term, Ne.symm hz]
+
+end Measures
+
+theorem RandomDegree.bound {f : Bits n → Bool} (h : RandomDegree p d ε f) :
+    probabilisticDegree p ε f ≤ d :=
+  Nat.sInf_le (s := {e | RandomDegree p e ε f}) h
+
+theorem RandomDegree.full (p : ℕ) [Fact p.Prime] {ε : ℝ} (he : 0 ≤ ε) (f : Bits n → Bool) :
+    RandomDegree p n ε f := by
+  refine ⟨Unit, inferInstance, fun _ x => ((f x).toNat : ZMod p), fun _ => 1,
+    fun _ => zero_le_one, by simp, fun _ => Measures.exact_polynomial _, ?_⟩
+  intro x
+  simpa using he
+
+theorem degree_witness (p : ℕ) [Fact p.Prime] {ε : ℝ} (he : 0 ≤ ε) (f : Bits n → Bool) :
+    RandomDegree p (probabilisticDegree p ε f) ε f :=
+  Nat.sInf_mem (s := {d | RandomDegree p d ε f}) ⟨n, RandomDegree.full p he f⟩
+
+/-- A uniform seed is an instance of a real-weighted distribution. -/
+theorem PDegreeEps.weighted {f : Bits n → Bool} (h : PDegreeEps p d ε f) :
+    RandomDegree p d ε f := by
+  obtain ⟨Ω,hΩ,hne,P,hP,herr⟩ := h.multilinear
+  have hc : (0:ℝ) < Fintype.card Ω := by exact_mod_cast Fintype.card_pos
+  refine ⟨Ω,hΩ,P,fun _ => 1/(Fintype.card Ω:ℝ),fun _ => by positivity,?_,hP,?_⟩
+  · simp [hc.ne']
+  intro x
+  have he := (div_le_iff₀ hc).mpr (herr x)
+  simp only [Nat.cast_sum, Nat.cast_ite, Nat.cast_zero, Nat.cast_one, Finset.sum_div,
+    ite_div, zero_div] at he
+  exact he
+
+theorem PDegreeEps.bound {f : Bits n → Bool} (h : PDegreeEps p d ε f) :
+    probabilisticDegree p ε f ≤ d :=
+  h.weighted.bound
+
+end PHCC
+
+end PartMeasures
+
+
+/-! ## Quantitative -/
+section PartQuantitative
+
+/-! Numerical forms of the quantitative lifting theorems.
+Both minima are over real probability weights. The estimated rank can
+come from completely nonsymmetric matrices with arbitrary field values
+at error positions. -/
+namespace PHCC
+
+/-- The maximum over the s strided profiles. For s = 1 this is just
+probabilistic degree. For s = 2 it separates the even and odd layers. -/
+noncomputable def profileDegree (p : ℕ) [Fact p.Prime] (ε : ℝ) (F : ℕ → Bool) (n s : ℕ) : ℕ :=
+  Finset.univ.sup (fun i : Fin s => probabilisticDegree p ε (weightSlice F n s i.val))
+
+private theorem profile_le {p n s d : ℕ} [Fact p.Prime] {ε : ℝ} {F : ℕ → Bool}
+    (h : ∀ i, i < s → PDegreeEps p d ε (weightSlice F n s i)) :
+    profileDegree p ε F n s ≤ d :=
+  Finset.sup_le (fun i _ => (h i.val i.isLt).bound)
+
+theorem profileDegree_one (p : ℕ) [Fact p.Prime] (ε : ℝ) (F : ℕ → Bool) (n : ℕ) :
+    profileDegree p ε F n 1 =
+      probabilisticDegree p ε (fun z : Bits n => F (∑ i, (z i).toNat)) := by
+  have h : profileDegree p ε F n 1 = probabilisticDegree p ε (weightSlice F n 1 0) := by
+    unfold profileDegree
+    apply le_antisymm
+    · apply Finset.sup_le
+      intro i _
+      rw [show i.val = 0 by omega]
+    · exact Finset.le_sup (f := fun i : Fin 1 => probabilisticDegree p ε
+        (weightSlice F n 1 i.val)) (Finset.mem_univ (0:Fin 1))
+  rw [h]
+  unfold weightSlice
+  rw [show (n-0)/1 = n by omega]
+  simp only [one_mul,zero_add]
+
+/-- Variable error. A single constant works for all gadgets, profiles,
+input lengths and errors in the stated range. -/
+theorem quantitative_lifting (p : ℕ) [Fact p.Prime] (geo : Geometry p) :
+    ∃ C : ℝ, 0 < C ∧ ∀ {X Y : Type} [Fintype X] [Fintype Y] {g : X → Y → Bool}
+      {s : ℕ}, DependsOnBoth g → (s = 1 ∨ s = 2) → (s = 2 ↔ IsXorGadget g) →
+      ∀ (F : ℕ → Bool) (n : ℕ) (ε : ℝ), 0 < ε → ε ≤ 1/3 →
+        (profileDegree p ε F n s : ℝ) ≤ C *
+          (Real.logb 2 (1+(probabilisticRank p ε (Lift g F n):ℝ)) + Real.logb 2 (1/ε)) := by
+  obtain ⟨C,hC,h⟩ := finite_lifting p geo
+  refine ⟨C*5,by positivity,?_⟩
+  intro X Y _ _ g s hg hs hx F n ε he he'
+  let b := probabilisticRank p ε (Lift g F n)
+  obtain ⟨d,hd,hd'⟩ := h hg hs hx he he'
+    ((rank_witness p he.le (Lift g F n)).uniform he he')
+  have hlog : 0 ≤ Real.logb 2 (1/ε) :=
+    Real.logb_nonneg (by norm_num) ((one_le_div he).mpr (by linarith))
+  have hpd : (profileDegree p ε F n s : ℝ) ≤ d := by exact_mod_cast profile_le hd'
+  apply (hpd.trans hd).trans
+  rw [mul_assoc]
+  apply mul_le_mul_of_nonneg_left _ hC.le
+  have hq := logb_boost b
+  unfold b at hq
+  linarith
+
+/-- At error one third, the additive log inverse error disappears. -/
+theorem quantitative_lifting_third (p : ℕ) [Fact p.Prime] (geo : Geometry p) :
+    ∃ C : ℝ, 0 < C ∧ ∀ {X Y : Type} [Fintype X] [Fintype Y] {g : X → Y → Bool}
+      {s : ℕ}, DependsOnBoth g → (s = 1 ∨ s = 2) → (s = 2 ↔ IsXorGadget g) →
+      ∀ (F : ℕ → Bool) (n : ℕ), (profileDegree p (1/3) F n s : ℝ) ≤
+        C * Real.logb 2 (1+(probabilisticRank p (1/3) (Lift g F n):ℝ)) := by
+  obtain ⟨C,hC,h⟩ := finite_lifting_third p geo
+  refine ⟨C*5,by positivity,?_⟩
+  intro X Y _ _ g s hg hs hx F n
+  have hw := rank_witness p (by norm_num : (0:ℝ) ≤ 1/3) (Lift g F n)
+  obtain ⟨d,hd,hd'⟩ := h hg hs hx (hw.uniform (by norm_num) le_rfl)
+  have hpd : (profileDegree p (1/3) F n s : ℝ) ≤ d := by exact_mod_cast profile_le hd'
+  apply (hpd.trans hd).trans
+  rw [mul_assoc]
+  exact mul_le_mul_of_nonneg_left (logb_boost _) hC.le
+
+/-- Three distinct rows or columns remove the log-error term at every accuracy. -/
+theorem quantitative_lifting_three (p : ℕ) [Fact p.Prime] (geo : Geometry p) :
+    ∃ C : ℝ, 0 < C ∧ ∀ {X Y : Type} [Fintype X] [Fintype Y] {g : X → Y → Bool},
+      (ThreeRows g ∨ ThreeRows (Function.swap g)) →
+      ∀ (F : ℕ → Bool) (n : ℕ) (ε : ℝ), 0 < ε → ε ≤ 1/3 →
+        (probabilisticDegree p ε (fun z : Bits n => F (∑ i, (z i).toNat)) : ℝ) ≤
+        C * Real.logb 2 (1+(probabilisticRank p ε (Lift g F n):ℝ)) := by
+  obtain ⟨C,hC,h⟩ := finite_lifting_three p geo
+  refine ⟨C*5,by positivity,?_⟩
+  intro X Y _ _ g hg F n ε he he'
+  obtain ⟨d,hd,hd'⟩ := h hg he he'
+    ((rank_witness p he.le (Lift g F n)).uniform he he')
+  have hpd : (probabilisticDegree p ε (fun z : Bits n => F (∑ i, (z i).toNat)) : ℝ) ≤ d :=
+    by exact_mod_cast hd'.bound
+  apply (hpd.trans hd).trans
+  rw [mul_assoc]
+  exact mul_le_mul_of_nonneg_left (logb_boost _) hC.le
+
+/-- Theorem 1. Probabilistic degree lifting for intersection. -/
+theorem intersection_lifting (p : ℕ) [Fact p.Prime] (geo : Geometry p) :
+    ∃ C : ℝ, 0 < C ∧ ∀ (F : ℕ → Bool) (n : ℕ),
+      (probabilisticDegree p (1/3) (fun z : Bits n => F (∑ i, (z i).toNat)) : ℝ) ≤
+      C * Real.logb 2 (1+(probabilisticRank p (1/3)
+        (fun x y : Bits n => F (bitOverlap x y)):ℝ)) := by
+  obtain ⟨C,hC,h⟩ := quantitative_lifting_third p geo
+  refine ⟨C,hC,fun F n => ?_⟩
+  rw [←profileDegree_one]
+  exact h and_dep (.inl rfl) and_type F n
+
+end PHCC
+
+end PartQuantitative
+
 /-! ## Dependency checks -/
 #print axioms PHCC.price_rigidity
 #print axioms PHCC.rigid_nat
@@ -7393,3 +11376,33 @@ end PartCollapse
 #print axioms PHCC.large_influence_outside_ph
 #print axioms PHCC.large_influence_escapes_every_depth
 #print axioms PHCC.corollary_3
+#print axioms PHCC.finite_tail_binary
+#print axioms PHCC.rank_sample
+#print axioms PHCC.overlap_tail
+#print axioms PHCC.carry_group
+#print axioms PHCC.residue_rank
+#print axioms PHCC.Joint.map₂
+#print axioms PHCC.Count.counting
+#print axioms PHCC.modular_overlap
+#print axioms PHCC.shift_decode
+#print axioms PHCC.counting_window
+#print axioms PHCC.PRankAt.padded
+#print axioms PHCC.sharp_rigid
+#print axioms PHCC.quantitative_period
+#print axioms PHCC.tail_guard
+#print axioms PHCC.tail_degree
+#print axioms PHCC.central_degree
+#print axioms PHCC.dyadic_lifting
+#print axioms PHCC.three_rank
+#print axioms PHCC.PRankAt.three_exact
+#print axioms PHCC.finite_lifting
+#print axioms PHCC.RandomRank.uniform
+#print axioms PHCC.deg_iff_multilinear
+#print axioms PHCC.rank_witness
+#print axioms PHCC.degree_witness
+#print axioms PHCC.PDegreeEps.bound
+#print axioms PHCC.profileDegree_one
+#print axioms PHCC.quantitative_lifting
+#print axioms PHCC.quantitative_lifting_third
+#print axioms PHCC.quantitative_lifting_three
+#print axioms PHCC.intersection_lifting
