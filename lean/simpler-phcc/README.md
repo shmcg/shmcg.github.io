@@ -4,7 +4,7 @@ Lean companion to the [December 15, 2026 research draft](https://shmcg.github.io
 
 ## Probabilistic degree lifting
 
-Lean proves Theorems 1 and 17 **assuming the tensor price properties in §2**. The external hypothesis `Geometry p` is explicit in each theorem. It supplies the prices for the exponential intersection kernels. Lean checks the deduction of the rigidity inequality, the quantitative lifting argument and the small-error refinement.
+Lean proves Theorems 1 and 2 **assuming the tensor price properties in §7**. The external hypothesis `Geometry p` is explicit in each theorem. It supplies the prices for the exponential intersection kernels. Lean checks the deduction of the rigidity inequality, the quantitative lifting argument and the small-error refinement.
 
 For a symmetric Boolean function $f(z)=F(|z|)$, Theorem 1 gives a constant $C_p$ depending only on the prime $p$ such that
 
@@ -12,20 +12,20 @@ $$
 \mathrm{pdeg}^{p}_{1/3}(f) \le C_p \log_2\!\left(1+\mathrm{prank}^{p}_{1/3}(f(x\wedge y))\right).
 $$
 
-For Theorem 17 let $R=\log_2(1+\mathrm{prank}^{p}_{\varepsilon}(M_{F,g}))$. The gadget $g$ is finite and depends on both players. The quantity $D$ is the probabilistic degree of $f$ for a non-XOR gadget. For an XOR gadget it is the larger of the degrees of the even and odd weight profiles. The constants are uniform in the length, profile, gadget and accuracy, with $0<\varepsilon\le 1/3$.
+For Theorem 2 let $R=\log_2(1+\mathrm{prank}^{p}_{\varepsilon}(M_{F,g}))$. The gadget $g$ is finite and depends on both players. The quantity $D$ is the probabilistic degree of $f$ for a non-XOR gadget. For an XOR gadget it is the larger of the degrees of the even and odd weight profiles. The constants are uniform in the length, profile, gadget and accuracy, with $0<\varepsilon\le 1/3$.
 
 | Result | Lean declaration | Bound |
 |---|---|---|
 | Theorem 1, intersection | [`intersection_lifting`](SimplerPHCC.lean#L11294) | Degree at error $1/3$ is at most $C_p R$. |
-| Theorem 17, variable error | [`quantitative_lifting`](SimplerPHCC.lean#L11237) | $D\le C_p(R+\log_2(1/\varepsilon))$ |
-| Theorem 17, constant error | [`quantitative_lifting_third`](SimplerPHCC.lean#L11260) | $D\le C_p R$ at error $1/3$, including rank zero. |
-| Theorem 17, three distinct rows or columns | [`quantitative_lifting_three`](SimplerPHCC.lean#L11276) | Degree is at most $C_p R$ for the entire error range. |
+| Theorem 2, variable error | [`quantitative_lifting`](SimplerPHCC.lean#L11237) | $D\le C_p(R+\log_2(1/\varepsilon))$ |
+| Theorem 2, constant error | [`quantitative_lifting_third`](SimplerPHCC.lean#L11260) | $D\le C_p R$ at error $1/3$, including rank zero. |
+| Proposition B.1, case of three distinct rows or columns | [`quantitative_lifting_three`](SimplerPHCC.lean#L11276) | Degree is at most $C_p R$ for the entire error range. |
 
 The two numerical minima use **arbitrary real probability weights**, with the error bounded at every input and the rank or degree bounded on each outcome. Over a prime field there are only finitely many possible matrices and multilinear polynomials at each length. `rank_witness` and `degree_witness` prove attainment. `RandomRank.uniform` reduces weighted witnesses to uniform finite seeds at the same error with at most a factor of five in log rank. `deg_iff_multilinear` identifies the degree rules on the Boolean cube with multilinear expansion.
 
 ### Proof guide
 
-1. **Count residues by rank.** `Count.counting` uses base-$p$ carries on blocks and sampling with replacement. `Joint.map₂` combines two matrix estimators on their common good set and allows arbitrary decoding of the two outputs. `modular_overlap` applies the estimate to the intersection size. This argument bounds rank directly and bypasses the general monomial-count statement in §8.
+1. **Count residues by rank.** `Count.counting` uses base-$p$ carries on blocks and sampling with replacement. `Joint.map₂` combines two matrix estimators on their common good set and allows arbitrary decoding of the two outputs. `modular_overlap` applies the estimate to the intersection size. This argument bounds rank directly and bypasses the general monomial-count statement in Proposition 9.1, proved in §10.
 2. **Recover a period.** `PRankAt.padded` amplifies the error bound and restricts the lift. `shift_decode` fixes approximations separately on each residue class. `sharp_rigid` rules out the resulting approximation to an exponential kernel. `quantitative_period` gives a period $s p^a$ with $p^a\le C_p Z k$ after trimming $5Z^2k$ layers from each end, at precision $k$ and a sufficiently large scale $Z$.
 3. **Build the polynomials.** `tail_degree` proves simultaneous low-weight indicators using a randomized test for small weights and recursive sampling. `central_degree` corrects a periodic function on both tails. `dyadic_lifting` chooses $Z$ and obtains one additional bit of output accuracy. This absorbs rounding of the original real error parameter.
 4. **Remove the log-error term for three rows or columns.** With log-rank budget $r$ and $3(r+1)\le k$, `PRankAt.three_exact` proves exact degree at most $r$ without any price hypothesis. `three_rank` detects a nonzero iterated difference on a restricted submatrix. At the remaining accuracies the general lifting bound suffices.
@@ -34,11 +34,11 @@ To inspect the four results, their definitions and the price assumptions, run `l
 
 ## Qualitative classifications
 
-Lean proves both directions of the qualitative circuit classifications in Sections 1–7, conditional on the tensor price properties in Section 2. It proves the sensitivity identities and the characterizations using probabilistic rank and probabilistic degree. It also checks specific finite estimates, including the depth-sensitive rank simulation for signed circuits.
+Lean proves both directions of the qualitative circuit classifications in Sections 11–12 and Appendix A, conditional on the tensor price properties in Section 7. It proves the sensitivity identities and the characterizations using probabilistic rank and probabilistic degree. It also checks specific finite estimates, including the depth-sensitive rank simulation for signed circuits.
 
 The central example is `PHCC.intersection_classification`. For symmetric functions, membership of the AND lift in the communication polynomial hierarchy is equivalent to polynomial-size ordinary AC⁰. The same theorem characterizes membership by the first moment of the squared Walsh coefficients. The theorem takes two explicit geometric premises, one in characteristic 2 and one in characteristic 3.
 
-## Corollary 3 on page 2
+## Corollary 11 on page 19
 
 Start with `PHCC.corollary_3` in `section PartCollapse`. The statement uses a maximum over actual single-coordinate flip counts, normalized by the size of the cube. For symmetric families it proves that the following are equivalent.
 
@@ -104,16 +104,16 @@ import SimplerPHCC
 
 | Paper | Lean declarations | Statement checked |
 |---|---|---|
-| §1, Corollary 3 | `corollary_3`, `parallel_intersection_iff` | Maximum influence, the second level, nonadaptive threshold queries and the high-influence exclusion. |
-| §§1, 4 | `symmetric_lifts`, `modular_classification` | Central period s for PHᶜᶜ and polynomial-size AC⁰ over rectangles. Central period s times a polylogarithmically bounded power of p for quasipolynomial-size AC⁰[p] over rectangles. |
-| §2 | `price_rigidity`, `rigid_nat` | Deduction of the numerical rigidity inequality from the price rules, including the case used in the classification. |
-| §3 | `gadget_padded_reduction`, `window_alternative`, `period_of_approximants` | Local substitutions, finite shift alternative, compression, and conversion of low-rank approximations into a period. |
-| §4 | `signed_rectangle_rank`, `rc_pointwise_sharp` | Pointwise simulation with one fewer logarithmic factor in the degree at the output. |
-| §4 | `parity_profile_iff`, `parity_profile_mod_iff` | Characterizations of symmetric functions with bottom parity gates. |
-| §4 | `strict_separation`, `inner_product`, `majority`, `middle` | Proper containment in the polylogarithmic-depth rectangle model, with three explicit witnesses. |
-| §5 | `Influence.sensitivity_walsh_one`, `Influence.sensitivity_walsh_two`, `sensitivity_classification` | Both exact spectral identities and the qualitative sensitivity criterion. |
-| §6 | `degree_rank_circuits`, `intersection_modular`, `two_prime_criterion` | Four-way qualitative equivalence, including the even and odd parts for XOR gadgets. |
-| §7 | `poly_mod_classification`, `poly_mod_necessary_minimal` | Polynomial-size normal form and the least admissible exponent for the given trim. |
+| §12, Corollary 11 | `corollary_3`, `parallel_intersection_iff` | Maximum influence, the second level, nonadaptive threshold queries and the high-influence exclusion. |
+| §11, Theorem 6 | `symmetric_lifts`, `modular_classification` | Central period s for PHᶜᶜ and polynomial-size AC⁰ over rectangles. Central period s times a polylogarithmically bounded power of p for quasipolynomial-size AC⁰[p] over rectangles. |
+| §7, Lemma 4 | `price_rigidity`, `rigid_nat` | Deduction of the numerical rigidity inequality from the price rules, including the case used in the classification. |
+| §§8–9 | `gadget_padded_reduction`, `window_alternative`, `period_of_approximants` | Local substitutions, finite shift alternative, compression, and conversion of low-rank approximations into a period. |
+| §3, Proposition 3.1 | `signed_rectangle_rank`, `rc_pointwise_sharp` | Pointwise simulation with one fewer logarithmic factor in the degree at the output. |
+| §11, Corollary 8 | `parity_profile_iff`, `parity_profile_mod_iff` | Characterizations of symmetric functions with bottom parity gates. |
+| §11, Corollary 9 | `strict_separation`, `inner_product`, `majority`, `middle` | Proper containment in the polylogarithmic-depth rectangle model, with three explicit witnesses. |
+| §12, Theorem 12 | `Influence.sensitivity_walsh_one`, `Influence.sensitivity_walsh_two`, `sensitivity_classification` | Both exact spectral identities and the qualitative sensitivity criterion. |
+| §12, Theorem 10 | `degree_rank_circuits`, `intersection_modular`, `two_prime_criterion` | Four-way qualitative equivalence, including the even and odd parts for XOR gadgets. |
+| Appendix A, Theorem 16 | `poly_mod_classification`, `poly_mod_necessary_minimal` | Polynomial-size normal form and the least admissible exponent for the given trim. |
 | Application | `majority_not_ac03_parity` | Majority of intersections is outside quasipolynomial-size AC⁰[3] with arbitrary affine parity leaves, assuming `Geometry 3`. |
 
 ## External input and conventions
@@ -123,4 +123,4 @@ import SimplerPHCC
 * In these models p = 0 disables modular gates. The ordinary constructors charge one layer for negation. `SignedQC` permits free negations for depth-sensitive estimates. OR follows by De Morgan's law.
 * `PL` means bounded eventually by a fixed power of the binary integer logarithm plus two. In `AtDegree` and `AtQuery` the family keeps its ambient index n. Each residue class has its own input length, proportional to n. `PLRank` and `PLDegree` require pointwise success on at least two thirds of a finite uniform seed space. Over a finite field, the usual arbitrary-distribution convention gives the same existence question by rational feasibility and repetition of witnesses. The numerical lifting results above handle real weights directly and do not require this convention change.
 * The formal lower-bound argument uses a finite list of inputs when fixing a seed. Each shifted approximation is required on the same uniform list before taking the union bound. The pointwise versions use an explicit amplification proof. The qualitative route does not require the later sharp estimates.
-* The quantitative verification covers Theorems 1 and 17 and the intermediate bounds described above. The standalone sparse monomial-count estimate, the full set of other consequences in §§8–10, and the correlation, coin and other claims of §§11–14 are outside this check. The project does not certify priority or novelty.
+* The quantitative verification covers Theorems 1 and 2 and the intermediate bounds described above. The second-level equivalence is checked for intersection. The proof of the price theorem, the standalone sparse counting estimate, the extension of the second-level result to all gadgets and the AM and coAM bounds in §13 (including Gap-Hamming) are outside this check. The project checks the three-distinct-rows-or-columns case of Proposition B.1 and the specific application listed above. It does not verify Appendices B–E in full. The project does not certify priority or novelty.
