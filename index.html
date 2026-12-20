@@ -92,6 +92,16 @@
 
   <h3 id="ai-papers">AI papers</h3>
 
+  <article id="explicit-monotone-lower-bounds">
+    <details>
+      <summary>Explicit functions in P requiring monotone circuits of size 2<sup>Ω(<i>n</i>)</sup></summary>
+      <p>We construct a family of monotone Boolean functions in P such that, for all sufficiently large <i>n</i>, every monotone circuit computing the <i>n</i>-bit function requires 2<sup>Ω(<i>n</i>)</sup> gates. This is optimal up to the constant in the exponent.</p>
+      <p>We prove that a constant-size Index gadget lifts linear polynomial calculus degree over any field to exponential rectangle-DAG size. Applying this theorem to Tseitin formulas on expanders gives the circuit lower bound.</p>
+      <p>The Lean formalization proves the <a href="https://github.com/shmcg/lifting/blob/8f2c3279476e3a7c042d411281706feb150a0602/PCDAG/PCProof/Lifting.lean#L89">lifting theorem</a> and establishes the <a href="https://github.com/shmcg/lifting/blob/8f2c3279476e3a7c042d411281706feb150a0602/PCDAG/PCProof/WalshLayout.lean#L82">circuit lower bound</a> using a different expander. <a href="papers/explicit-monotone-lower-bounds.pdf#page=16">Appendix A</a> explains the difference and the scope of the formalization.</p>
+    </details>
+    <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/explicit-monotone-lower-bounds.pdf">pdf</a>] [<a href="https://github.com/shmcg/lifting/tree/8f2c3279476e3a7c042d411281706feb150a0602/PCDAG#readme">Lean formalization</a>]</div>
+  </article>
+
   <article id="rational-rank">
     <details>
       <summary>Rational rank and lifting for AND-functions</summary>
