@@ -108,8 +108,10 @@
       <p>Let <i>F</i>(<i>x</i>, <i>y</i>) = <i>f</i>(<i>x</i> ∧ <i>y</i>) for any total Boolean function <i>f</i>. The rational rank <i>R</i> of <i>F</i> is the least integer such that both the zeros and the ones of <i>F</i> can each be realized as the support of a complex matrix of rank at most <i>R</i>.</p>
       <p>We prove that the deterministic AND decision tree depth of <i>f</i> and the deterministic communication complexity of <i>F</i> are polynomially bounded in log(2<i>R</i>), independently of the number of variables. The bound also holds for asymptotic support rank.</p>
       <p>Answering a question of Yang for AND-functions, we show that ordinary rank is at most quasipolynomial in rational rank. A balanced AND–OR tree gives a monotone family with ordinary rank <i>R</i><sup>Θ(log <i>R</i>)</sup>, ruling out a polynomial bound.</p>
+      <p>Lean verifies the single-copy bounds on <a href="https://github.com/shmcg/lifting/blob/709e4214557210e0c40af2f1c0f95c42cb703c68/RationalRank/RR.lean#L100-L103">AND decision tree depth</a> and
+      <a href="https://github.com/shmcg/lifting/blob/709e4214557210e0c40af2f1c0f95c42cb703c68/RationalRank/RR.lean#L145-L154">deterministic communication</a>. The asymptotic extension and the AND–OR tree example are outside the formalization.</p>
     </details>
-    <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/rational-rank-for-and-functions.pdf">pdf</a>] [<a href="papers/rational-rank-for-and-functions.pdf#page=14">Lean verification scope</a>]</div>
+    <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/rational-rank-for-and-functions.pdf">pdf</a>] [<a href="https://github.com/shmcg/lifting/tree/709e4214557210e0c40af2f1c0f95c42cb703c68/RationalRank#readme">RationalRank source</a>] [<a href="papers/rational-rank-for-and-functions.pdf#page=14">Lean verification scope</a>]</div>
   </article>
 
   <article id="simpler-phcc">
@@ -136,8 +138,16 @@
         <li><strong>Threshold degree.</strong> For partial symmetric Boolean functions, threshold degree <i>d</i> gives sign rank at least (√84 − 1)<sup><i>d</i></sup>.</li>
       </ol>
       <p>We give <i>n</i>-variable functions with linear-size monotone Boolean circuits that require 2<sup>Ω(<i>n</i>/log <i>n</i>)</sup> leaves in binary monotone Boolean formulas. The same lower bound holds for the number of rows in monotone span programs over every field. For every fixed 0 &lt; ε &lt; 1, a common LP relaxation that approximates Max 3-XOR within a factor of 2 − ε requires 2<sup>Ω<sub>ε</sub>(<i>n</i>)</sup> inequalities.</p>
+      <p>For unrestricted 16-address Index, CSLib Frontier proves a <a href="https://github.com/cslib-community/cslib-frontier/blob/cfe53e07bbe460689ea900732d37a5c694374438/CslibFrontier/Computability/Communication/Lifting/ConstantIndex.lean#L48-L56">tiling rank lower bound</a> of 2<sup>⌊<i>d</i>/4⌋</sup>/6.
+      For 16-bit inner product, if a predicate has certificate complexity <i>d</i> at an input, <a href="https://github.com/cslib-community/cslib-frontier/blob/d4018cfc442c5b61284ea304d2fb2c1269ebc919/CslibFrontier/Computability/Communication/Conical/IP16.lean#L30-L35">covering that fiber</a> requires at least 2<sup><i>d</i></sup> sound rectangles.
+      The <a href="https://github.com/cslib-community/cslib-frontier/blob/d4018cfc442c5b61284ea304d2fb2c1269ebc919/CslibFrontier/Computability/Communication/Conical/Rank.lean#L222-L232">conical degree</a> and
+      <a href="https://github.com/cslib-community/cslib-frontier/blob/d4018cfc442c5b61284ea304d2fb2c1269ebc919/CslibFrontier/Computability/Communication/Conical/Partition.lean#L121-L133">partition bound</a> theorems assume balance and a splitting condition.
+      These Lean proofs do not cover the 252 × 192 gadget or the sign rank bound.</p>
     </details>
-    <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/recovery-theorems.pdf">pdf</a>] [<a href="https://github.com/shmcg/lifting#constant-size-lifting">Related Lean formalizations</a>]</div>
+    <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/recovery-theorems.pdf">pdf</a>] [<a href="papers/recovery-theorems.pdf#page=17">Lean verification scope</a>]</div>
+    <div>CSLib Frontier [<a href="https://github.com/cslib-community/cslib-frontier/blob/d99f67300aab14fd307d31cdd380040533d78195/CslibFrontier/Computability/Circuit/Monotone/GenerationPadding.lean#L83-L87">monotone formulas</a>]
+    [<a href="https://github.com/cslib-community/cslib-frontier/blob/d99f67300aab14fd307d31cdd380040533d78195/CslibFrontier/Computability/Circuit/Monotone/RealGenerationPadding.lean#L72-L85">monotone span programs</a>]
+    [<a href="https://github.com/cslib-community/cslib-frontier/blob/d4018cfc442c5b61284ea304d2fb2c1269ebc919/CslibFrontier/Computability/Communication/Conical/Max3XOR.lean#L77-L80">Max 3-XOR LPs</a>]</div>
   </article>
 
   <article>
@@ -152,8 +162,13 @@
     <details>
       <summary>Lifting deterministic communication to real communication with constant overhead</summary>
       <p>For every promise search problem, we convert a protocol using <i>c</i> real comparisons with 16-address balanced Index into a deterministic protocol using at most 5,000<i>c</i> bits with 8-address balanced Index. For the 16-address lift, Nullstellensatz degree <i>d</i> over any field gives a lower bound of <i>d</i>/40,000 real comparisons. On suitable bounded-degree graphs with <i>N</i> vertices, we prove a near-linear lower bound for End of Line and a tight Θ(√<i>N</i>) bound for layered End of Potential Line.</p>
+      <p>For a <a href="https://github.com/cslib-community/cslib-frontier/blob/376e7946d6cbab84abe6ce81c8d94fd5ad2f2f19/CslibFrontier/Computability/Communication/RealProtocol.lean#L45-L64">real protocol</a> of depth <i>c</i> on the 16-address lift, Lean verifies a simulation using at most 50,672<i>c</i> bits.
+      For finite answer sets, the proof gives a multilinear partition of unity of degree at most 608,136<i>c</i> over any field.
+      The manuscript’s sharper constants and graph applications lie outside these proofs.</p>
     </details>
-    <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/real-communication.pdf">pdf</a>] [<a href="https://github.com/shmcg/lifting/tree/main/Lifting/Index">Related Lean formalizations</a>]</div>
+    <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/real-communication.pdf">pdf</a>] [<a href="papers/real-communication.pdf#page=11">Lean verification scope</a>]</div>
+    <div>CSLib Frontier [<a href="https://github.com/cslib-community/cslib-frontier/blob/cfe53e07bbe460689ea900732d37a5c694374438/CslibFrontier/Computability/Communication/Lifting/Balanced16.lean#L158-L163">16-to-8 simulation (50,672<i>c</i> bits)</a>]
+    [<a href="https://github.com/cslib-community/cslib-frontier/blob/cfe53e07bbe460689ea900732d37a5c694374438/CslibFrontier/Computability/Communication/Lifting/SpacedRealDegree.lean#L80-L86">degree bound (608,136<i>c</i>)</a>]</div>
   </article>
 </body>
 </html>
