@@ -127,35 +127,18 @@
     <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/simpler-phcc.pdf">pdf</a>] [<a href="https://github.com/shmcg/shmcg.github.io/tree/main/lean/simpler-phcc#readme">Lean companion</a>]</div>
   </article>
 
-  <article>
+  <article id="recovery-theorems">
     <details>
-      <summary>Recovery theorems for constant-size lifting</summary>
-      <p>We introduce a new framework for lifting with constant-sized gadgets. A single 252 × 192 Boolean gadget gives four lifting theorems.</p>
-      <ol>
-        <li><strong>Nullstellensatz degree.</strong> Over every field, degree <i>d</i> gives total algebraic tiling rank at least 2<sup><i>d</i>/2</sup> and deterministic communication complexity at least <i>d</i>/2 bits.</li>
-        <li><strong>Certificate complexity.</strong> If every valid answer at an input requires a certificate of size at least <i>d</i>, covering the fiber of that input alone requires at least 4<sup><i>d</i></sup> sound rectangles, even fractionally.</li>
-        <li><strong>Conical degree.</strong> For functions into [0, 1] and fixed errors 0 ≤ ξ &lt; δ &lt; 1, conical degree <i>d</i> at error δ gives nonnegative rank at least 2<sup>Ω(<i>d</i>)</sup> at entrywise error ξ. The query partition bound also lifts to the communication partition bound at the same error.</li>
-        <li><strong>Threshold degree.</strong> For partial symmetric Boolean functions, threshold degree <i>d</i> gives sign rank at least (√84 − 1)<sup><i>d</i></sup>.</li>
-      </ol>
-      <p>We give <i>n</i>-variable functions with linear-size monotone Boolean circuits that require 2<sup>Ω(<i>n</i>/log <i>n</i>)</sup> leaves in binary monotone Boolean formulas. The same lower bound holds for the number of rows in monotone span programs over every field. For every fixed 0 &lt; ε &lt; 1, a common LP relaxation that approximates Max 3-XOR within a factor of 2 − ε requires 2<sup>Ω<sub>ε</sub>(<i>n</i>)</sup> inequalities.</p>
-      <p>For unrestricted 16-address Index, CSLib Frontier proves a <a href="https://github.com/cslib-community/cslib-frontier/blob/cfe53e07bbe460689ea900732d37a5c694374438/CslibFrontier/Computability/Communication/Lifting/ConstantIndex.lean#L48-L56">tiling rank lower bound</a> of 2<sup>⌊<i>d</i>/4⌋</sup>/6.
-      For 16-bit inner product, if a predicate has certificate complexity <i>d</i> at an input, <a href="https://github.com/cslib-community/cslib-frontier/blob/d4018cfc442c5b61284ea304d2fb2c1269ebc919/CslibFrontier/Computability/Communication/Conical/IP16.lean#L30-L35">covering that fiber</a> requires at least 2<sup><i>d</i></sup> sound rectangles.
-      The <a href="https://github.com/cslib-community/cslib-frontier/blob/d4018cfc442c5b61284ea304d2fb2c1269ebc919/CslibFrontier/Computability/Communication/Conical/Rank.lean#L222-L232">conical degree</a> and
-      <a href="https://github.com/cslib-community/cslib-frontier/blob/d4018cfc442c5b61284ea304d2fb2c1269ebc919/CslibFrontier/Computability/Communication/Conical/Partition.lean#L121-L133">partition bound</a> theorems assume balance and a splitting condition.
-      These Lean proofs do not cover the 252 × 192 gadget or the sign rank bound.</p>
+      <summary>Recovery and Lifting with Constant-Size Gadgets</summary>
+      <p>For a surjective binary gadget <i>g</i>, the lift (<i>L</i><sub><i>g</i></sub> <i>f</i>)(<i>x</i>, <i>y</i>) = <i>f</i>(<i>g</i><sup><i>n</i></sup>(<i>x</i>, <i>y</i>)) has adjoint (Φ<sub><i>g</i></sub> <i>M</i>)(<i>z</i>) = 𝔼[<i>M</i>(<i>X</i>, <i>Y</i>) ∣ <i>g</i><sup><i>n</i></sup>(<i>X</i>, <i>Y</i>) = <i>z</i>], the average of <i>M</i> over all encodings of <i>z</i>. A <em>recovery theorem</em> uses the rank of <i>M</i> (or some variant) to bound the degree of an exact or approximate representation of its fiber average. If <i>M</i> approximates <i>L</i><sub><i>g</i></sub> <i>f</i>, the recovered polynomial also approximates <i>f</i>, giving a lifting theorem by contraposition.</p>
+      <p>We prove three analytic recovery theorems for the four-bit gadget <span style="display:block; text-align:center; margin:.6em 0"><i>G</i>((<i>a</i>, <i>i</i>), (<i>b</i>, <i>j</i>)) = <i>ab</i>(−1)<sup><i>ij</i></sup>, &ensp; <i>a</i>, <i>b</i> ∈ {±1}, &ensp; <i>i</i>, <i>j</i> ∈ {0, 1},</span> the two-address selector underlying Sherstov’s smallest nontrivial pattern matrices. For any real rank-<i>r</i> matrix <i>M</i> with entries in [−1, 1], truncating Φ<sub><i>G</i></sub> <i>M</i> to degrees below <i>d</i> incurs Fourier ℓ<sub>1</sub> error at most 2<sup>−<i>d</i>/2</sup>√<i>r</i>. This extends the pattern-matrix bound to arbitrary matrices. We also recover conical junta width from nonnegative rank and sum-of-squares root degree from positive semidefinite rank, with exponentially decaying Fourier ℓ<sub>1</sub> error in both cases.</p>
+      <p>We also prove recovery theorems for search problems. Our algebraic recovery theorem works over any field: a single rank-one weighting of the fibers turns a lifted algebraic tiling of total rank <i>R</i> into answer polynomials of degree O(log <i>R</i>). They sum to one and give zero weight to invalid answers. When each answer is valid exactly on a subcube, any nonnegative tiling yields a distribution on valid answers. The same answer probabilities have degree, conical width and sum-of-squares root degree at most logarithmic in the total ordinary, nonnegative and positive semidefinite ranks, respectively. A converse shows that lifting preserves tradeoffs among these costs up to logarithmic factors.</p>
+      <p>Our results have a number of applications. We lift certificate width to nondeterministic communication complexity. If an unsatisfiable CNF has Nullstellensatz degree <i>D</i> over a field <i>K</i>, lifted clause search requires Ω(<i>D</i>) bits of deterministic communication. We prove 2<sup>Ω(<i>D</i>)</sup> lower bounds on its algebraic tiling number over <i>K</i> and on the size of monotone formulas and monotone span programs over <i>K</i> computing an associated function. If the satisfying assignments of <i>P</i> support a pairwise uniform distribution, LP and SDP relaxations for Max-<i>P</i> on <i>N</i> variables require size 2<sup>Ω(<i>N</i>)</sup> to beat random assignment by any fixed advantage.</p>
     </details>
-    <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/recovery-theorems.pdf">pdf</a>] [<a href="papers/recovery-theorems.pdf#page=17">Lean verification scope</a>]</div>
-    <div>CSLib Frontier [<a href="https://github.com/cslib-community/cslib-frontier/blob/d99f67300aab14fd307d31cdd380040533d78195/CslibFrontier/Computability/Circuit/Monotone/GenerationPadding.lean#L83-L87">monotone formulas</a>]
+    <div>Written by ChatGPT. Working draft, December 28, 2026. [<a href="papers/recovery-theorems.pdf">pdf</a>] [<a href="papers/recovery-theorems.pdf#page=7">Lean verification scope</a>]</div>
+    <div>Related CSLib Frontier results [<a href="https://github.com/cslib-community/cslib-frontier/blob/d99f67300aab14fd307d31cdd380040533d78195/CslibFrontier/Computability/Circuit/Monotone/GenerationPadding.lean#L83-L87">monotone formulas</a>]
     [<a href="https://github.com/cslib-community/cslib-frontier/blob/d99f67300aab14fd307d31cdd380040533d78195/CslibFrontier/Computability/Circuit/Monotone/RealGenerationPadding.lean#L72-L85">monotone span programs</a>]
     [<a href="https://github.com/cslib-community/cslib-frontier/blob/d4018cfc442c5b61284ea304d2fb2c1269ebc919/CslibFrontier/Computability/Communication/Conical/Max3XOR.lean#L77-L80">Max 3-XOR LPs</a>]</div>
-  </article>
-
-  <article>
-    <details>
-      <summary>From sums of squares to PSD rank</summary>
-      <p>For functions from the Boolean cube to [0, 1], a constant-size balanced Index gadget lifts linear sum-of-squares degree at a fixed error to exponential PSD rank at any smaller fixed error. Any common SDP relaxation that beats the random assignment guarantee for Max 3-XOR or Max 3-SAT by a fixed constant requires exponential matrix dimension.</p>
-    </details>
-    <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/sos-lifting.pdf">pdf</a>] [<a href="https://github.com/shmcg/lifting/tree/main/Lifting/SoS">Related Lean formalizations</a>]</div>
   </article>
 
   <article>
