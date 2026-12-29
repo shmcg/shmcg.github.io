@@ -141,16 +141,16 @@
     [<a href="https://github.com/cslib-community/cslib-frontier/blob/d4018cfc442c5b61284ea304d2fb2c1269ebc919/CslibFrontier/Computability/Communication/Conical/Max3XOR.lean#L77-L80">Max 3-XOR LPs</a>]</div>
   </article>
 
-  <article>
+  <article id="real-and-triangle">
     <details>
-      <summary>Lifting deterministic communication to real communication with constant overhead</summary>
-      <p>For every promise search problem, we convert a protocol using <i>c</i> real comparisons with 16-address balanced Index into a deterministic protocol using at most 5,000<i>c</i> bits with 8-address balanced Index. For the 16-address lift, Nullstellensatz degree <i>d</i> over any field gives a lower bound of <i>d</i>/40,000 real comparisons. On suitable bounded-degree graphs with <i>N</i> vertices, we prove a near-linear lower bound for End of Line and a tight Θ(√<i>N</i>) bound for layered End of Potential Line.</p>
-      <p>For a <a href="https://github.com/cslib-community/cslib-frontier/blob/376e7946d6cbab84abe6ce81c8d94fd5ad2f2f19/CslibFrontier/Computability/Communication/RealProtocol.lean#L45-L64">real protocol</a> of depth <i>c</i> on the 16-address lift, Lean verifies a simulation using at most 50,672<i>c</i> bits.
-      For finite answer sets, the proof gives a multilinear partition of unity of degree at most 608,136<i>c</i> over any field.
-      The manuscript’s sharper constants and graph applications lie outside these proofs.</p>
+      <summary>Lifting to Real Communication and Triangle DAGs with Constant-Size Gadgets</summary>
+      <p>One real comparison can replace arbitrarily many bits of communication. For every promise search problem, we show that <i>c</i> real comparisons on its lift by balanced Index with sixteen addresses can be simulated by O(<i>c</i>) bits on the lift with eight addresses.</p>
+      <p>For the same change of gadget, a triangle DAG of size <i>s</i> and depth <i>h</i> gives a single rectangle DAG of size <i>s</i><sup>O(1)</sup> and depth O(<i>h</i>). Our main theorem proves both simulations in a model allowing a comparison tree at each vertex. We simulate several comparisons at a time, retaining enough representatives of each input to start afresh at a shared vertex.</p>
+      <p>We apply the simulation to End of Line, End of Potential Line, polynomial calculus lifting and size–depth tradeoffs. Combining a four-bit gadget with a lower bound for bipartite matching, we give explicit sparse 3-CNFs with constant Nullstellensatz degree over every field that require exponentially many lines in two-premise semantic Cutting Planes. We also obtain an explicit monotone function in P with a linear-size monotone span program over 𝔽<sub>2</sub> that requires exponentially many fan-in-two monotone real gates.</p>
     </details>
-    <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/real-communication.pdf">pdf</a>] [<a href="papers/real-communication.pdf#page=11">Lean verification scope</a>]</div>
-    <div>CSLib Frontier [<a href="https://github.com/cslib-community/cslib-frontier/blob/cfe53e07bbe460689ea900732d37a5c694374438/CslibFrontier/Computability/Communication/Lifting/Balanced16.lean#L158-L163">16-to-8 simulation (50,672<i>c</i> bits)</a>]
+    <div>Written by ChatGPT. Working draft, December 28, 2026. [<a href="papers/real-communication.pdf">pdf</a>] [<a href="papers/real-communication.pdf#page=21">Lean verification scope</a>]</div>
+    <div>Separate Lean results [<a href="https://github.com/shmcg/lifting/blob/1c9f5388130f439e65dc1f7cbf900ff4863ad0df/Lifting/Index/Balanced16.lean#L225-L233">real to bit communication (3,253<i>c</i> bits)</a>] [<a href="https://github.com/shmcg/lifting/blob/1c9f5388130f439e65dc1f7cbf900ff4863ad0df/Lifting/Triangle/Balanced.lean#L159-L162">triangle to rectangle DAGs (size only)</a>]</div>
+    <div>Related CSLib Frontier results [<a href="https://github.com/cslib-community/cslib-frontier/blob/cfe53e07bbe460689ea900732d37a5c694374438/CslibFrontier/Computability/Communication/Lifting/Balanced16.lean#L158-L163">16-to-8 simulation (50,672<i>c</i> bits)</a>]
     [<a href="https://github.com/cslib-community/cslib-frontier/blob/cfe53e07bbe460689ea900732d37a5c694374438/CslibFrontier/Computability/Communication/Lifting/SpacedRealDegree.lean#L80-L86">degree bound (608,136<i>c</i>)</a>]</div>
   </article>
 </body>
