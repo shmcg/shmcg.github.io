@@ -139,7 +139,7 @@
 
   <article id="recovery-theorems">
     <details>
-      <summary>Analytic Recovery for Boolean Gadgets</summary>
+      <summary>Degree-to-Rank Lifting with Constant Sized Gadgets</summary>
       <p>When does averaging a matrix over the fibers of a Boolean gadget turn low rank into low degree? We prove that each of three recovery bounds holds if and only if both color graphs of the gadget are connected and biregular. Ordinary rank controls polynomial degree, nonnegative rank controls conical junta width, and positive semidefinite rank controls sum-of-squares root degree.</p>
       <p>For matrices bounded in absolute value by one, each bound is O<sub><i>g</i></sub>(log(2<i>r</i>/ε)) at Fourier ℓ<sub>1</sub> error ε, where <i>r</i> ≥ 1 is the corresponding rank. If the graph condition fails, even a rectangle can require degree Ω<sub><i>g</i></sub>(√<i>n</i>) at constant uniform error.</p>
       <p>We obtain exponential LP and SDP lower bounds for constraint satisfaction problems. For a family of odd cliques with isolated vertices, a common SDP of linear size certifies Max-Cut to within a quarter of an edge. Any smaller fixed additive error requires exponential size.</p>
@@ -156,6 +156,16 @@
       <p>For independent repetitions the two costs have additive counterparts. These give information bounds on the law of a word after a transcript is revealed. A density given by one linear square separates the costs. Its lift contains fewer than log<sub>2</sub> 3 bits of mutual information, yet at five percent error it takes Θ(<i>n</i>) classical bits or log<sub>2</sub> <i>n</i> + O(1) qubits to generate.</p>
     </details>
     <div>Written by ChatGPT. Working draft, January 1, 2027. [<a href="papers/lifting-for-sampling-problems.pdf">pdf</a>] [<a href="https://github.com/shmcg/lifting/blob/27e57a024b2e130c2a6d611831d2d964ef484ad8/Recovery/SPARSE.md">Sparse recovery in Lean</a>] [<a href="papers/lifting-for-sampling-problems.pdf#page=4">Lean verification scope</a>]</div>
+  </article>
+
+  <article id="quantum-query-lifting">
+    <details>
+      <summary>Quantum Query-to-Communication Lifting with Constant-Size Gadgets</summary>
+      <p>We prove that an entanglement-assisted protocol sending <i>q</i> qubits in <i>r</i> messages for the composition of a partial Boolean function <i>f</i> with any fixed Boolean gadget with connected biregular color graphs satisfies <i>rq</i> = Ω<sub><i>g</i></sub>(<i>Q</i>(<i>f</i>)). Thus the communication lower bound is linear in quantum query complexity for a constant number of messages and at least its square root in general.</p>
+      <p>We simulate the entire output distribution of one party on each uniform gadget fiber. We show that outside this class even a one-bit protocol can require Ω<sub><i>g</i></sub>(√<i>n</i>) queries to simulate on uniform fibers. The simulator changes its oracle representation whenever the speaker changes. A local change of basis on each private memory makes these transitions cheap even when the initial Schmidt rank is arbitrarily large.</p>
+      <p>We give applications to clause search and to a promise problem with polynomial-size rectangle representations and an Ω(√<i>n</i>) quantum communication lower bound on inputs of length O(<i>n</i>).</p>
+    </details>
+    <div>Written by ChatGPT. Working draft, January 1, 2027. [<a href="papers/quantum-query-lifting.pdf">pdf</a>]</div>
   </article>
 
   <article id="real-and-triangle">
