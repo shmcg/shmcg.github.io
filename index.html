@@ -127,6 +127,16 @@
     <div>Written by ChatGPT. Research draft, December 2026. [<a href="papers/simpler-phcc.pdf">pdf</a>] [<a href="https://github.com/shmcg/shmcg.github.io/tree/main/lean/simpler-phcc#readme">Lean companion</a>]</div>
   </article>
 
+  <article id="nullstellensatz-lifting">
+    <details>
+      <summary>Lifting Nullstellensatz Degree by Algebraic Recovery</summary>
+      <p>We give a direct way to extract a Nullstellensatz refutation from an algebraic tiling of a lifted clause search problem. For a fixed gadget with two bits per player, a tiling of total rank <i>R</i> yields a refutation of degree at most 11 log<sub>2</sub> <i>R</i> over the same field. The bound holds in every characteristic, at every degree, and for arbitrary search relations in place of clause search.</p>
+      <p>The extraction theorem applies to any finite list of matrices. After seeing the list, we choose a single rank-one matrix of weights that sum to one on each gadget fiber. Summing each matrix against these weights gives simultaneous low-degree polynomials. The construction combines a one-coordinate identity with Gaussian elimination on the two players’ spaces.</p>
+      <p>Among gadgets balanced in every row and column, exponential lifting holds exactly when the real sign matrix has rank at least two. For general gadgets we identify two 3 × 3 restrictions, at least one of which is necessary. This test is exact when the invalid inputs for each answer form a Hamming ball of a common radius.</p>
+    </details>
+    <div>Written by ChatGPT. Working draft, December 31, 2026. [<a href="papers/nullstellensatz-lifting.pdf">pdf</a>] [<a href="https://github.com/shmcg/lifting/tree/6de89167baeeee1d2fca9f5ab3d9d4264d0e64cf/Lifting/Cycle#readme">Lean formalization</a>] [<a href="papers/nullstellensatz-lifting.pdf#page=17">verification scope</a>]</div>
+  </article>
+
   <article id="recovery-theorems">
     <details>
       <summary>Analytic Recovery for Boolean Gadgets</summary>
