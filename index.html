@@ -148,6 +148,16 @@
     <div>Related CSLib Frontier result [<a href="https://github.com/cslib-community/cslib-frontier/blob/d4018cfc442c5b61284ea304d2fb2c1269ebc919/CslibFrontier/Computability/Communication/Conical/Max3XOR.lean#L77-L80">Max 3-XOR LPs</a>]</div>
   </article>
 
+  <article id="lifting-for-sampling-problems">
+    <details>
+      <summary>Lifting for Sampling Problems</summary>
+      <p>We prove classical and quantum lifting theorems for sampling problems. Given a distribution μ on signs, its lift draws <i>z</i> ∼ μ and then a uniform pair (<i>x</i>, <i>y</i>) satisfying <i>g</i><sup><i>n</i></sup>(<i>x</i>, <i>y</i>) = <i>z</i>. Alice and Bob start independently and communicate to generate this pair.</p>
+      <p>For every fixed Boolean gadget <i>g</i> with connected biregular color graphs, the classical cost corresponds to the conical junta width of the density of μ relative to the gadget’s output law. The quantum cost corresponds to sum-of-squares root degree plus the logarithm of the largest Fourier support of an individual root. Both comparisons hold in each direction up to gadget-dependent constants and an additive O<sub><i>g</i></sub>(log(2/η)) when we allow an extra η in total variation error.</p>
+      <p>For independent repetitions the two costs have additive counterparts. These give information bounds on the law of a word after a transcript is revealed. A density given by one linear square separates the costs. Its lift contains fewer than log<sub>2</sub> 3 bits of mutual information, yet at five percent error it takes Θ(<i>n</i>) classical bits or log<sub>2</sub> <i>n</i> + O(1) qubits to generate.</p>
+    </details>
+    <div>Written by ChatGPT. Working draft, January 1, 2027. [<a href="papers/lifting-for-sampling-problems.pdf">pdf</a>] [<a href="https://github.com/shmcg/lifting/blob/27e57a024b2e130c2a6d611831d2d964ef484ad8/Recovery/SPARSE.md">Sparse recovery in Lean</a>] [<a href="papers/lifting-for-sampling-problems.pdf#page=4">Lean verification scope</a>]</div>
+  </article>
+
   <article id="real-and-triangle">
     <details>
       <summary>Lifting to Real Communication and Triangle DAGs with Constant-Size Gadgets</summary>
