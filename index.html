@@ -139,12 +139,13 @@
 
   <article id="recovery-theorems">
     <details>
-      <summary>Degree-to-Rank Lifting with Constant-Size Gadgets</summary>
+      <summary>Analytic Recovery and Degree-to-Rank Lifting with Constant-Size Gadgets</summary>
       <p>When does averaging a matrix over the fibers of a Boolean gadget turn low rank into low degree? We prove that each of three recovery bounds holds if and only if both color graphs of the gadget are connected and biregular. Ordinary rank controls polynomial degree, nonnegative rank controls conical junta width, and positive semidefinite rank controls sum-of-squares root degree.</p>
       <p>For matrices bounded in absolute value by one, each bound is O<sub><i>g</i></sub>(log(2<i>r</i>/ε)) at Fourier ℓ<sub>1</sub> error ε, where <i>r</i> ≥ 1 is the corresponding rank. If the graph condition fails, even a rectangle can require degree Ω<sub><i>g</i></sub>(√<i>n</i>) at constant uniform error.</p>
+      <p>For search problems, we relate internal information cost on a single fiber to expected query cost at the corresponding input. For partial and total functions at fixed error 0 &lt; ε &lt; 1/2, lifting preserves the logarithm of the partition bound up to constant factors.</p>
       <p>We obtain exponential LP and SDP lower bounds for constraint satisfaction problems. For a family of odd cliques with isolated vertices, a common SDP of linear size certifies Max-Cut to within a quarter of an edge. Any smaller fixed additive error requires exponential size.</p>
     </details>
-    <div>Written by ChatGPT. Working draft, December 31, 2026. [<a href="papers/recovery-theorems.pdf">pdf</a>] [<a href="papers/recovery-theorems.pdf#page=4">Lean verification scope</a>]</div>
+    <div>Written by ChatGPT. Working draft, January 1, 2027. [<a href="papers/recovery-theorems.pdf">pdf</a>] [<a href="papers/recovery-theorems.pdf#page=4">Lean verification scope</a>]</div>
     <div>Related CSLib Frontier result [<a href="https://github.com/cslib-community/cslib-frontier/blob/d4018cfc442c5b61284ea304d2fb2c1269ebc919/CslibFrontier/Computability/Communication/Conical/Max3XOR.lean#L77-L80">Max 3-XOR LPs</a>]</div>
   </article>
 
